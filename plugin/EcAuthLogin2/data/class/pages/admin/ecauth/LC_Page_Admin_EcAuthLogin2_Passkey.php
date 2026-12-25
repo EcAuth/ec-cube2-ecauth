@@ -12,6 +12,8 @@
 
 require_once CLASS_EX_REALDIR . 'page_extends/admin/LC_Page_Admin_Ex.php';
 require_once __DIR__ . '/../../../helper/SC_Helper_EcAuthLogin2.php';
+// プラグインが無効でもこの画面は開けるので、明示的に読む（設定画面と同じ理由）。
+require_once PLUGIN_UPLOAD_REALDIR . 'EcAuthLogin2/EcAuthLogin2.php';
 
 /**
  * パスキー一覧 / 削除画面。
@@ -87,11 +89,7 @@ class LC_Page_Admin_EcAuthLogin2_Passkey extends LC_Page_Admin_Ex
 
         $config = $objHelper->getConfig();
         $this->has_client_secret = !empty($config['client_secret']);
-        // CDN は latest ではなく固定バージョンを参照する。
-        // バージョン固定の必要性: response.transports / timeout 上書きの挙動に
-        // プラグインが依存しているため、auth-js 側の挙動が変わると壊れる。
-        // バージョンを上げる際は新版でこれらの仕様が維持されていることを確認すること。
-        $this->ecauth_auth_js_url = 'https://cdn.ec-auth.io/auth-js/0.1.3/ecauth-auth.umd.js';
+        $this->ecauth_auth_js_url = EcAuthLogin2::getAuthJsUrl();
         $this->csrf_token = SC_Helper_Session_Ex::getToken();
     }
 

@@ -12,13 +12,13 @@
  *
  * 値は %%...%% プレースホルダを PHP 側で置換して埋める。置換する場所が
  * 2 つあるので注意すること。
- *  - URL 系 (%%ECAUTH_*_URL%%): prefilterTransform が置換する。
+ *  - API の URL (%%ECAUTH_OPTIONS_URL%% / %%ECAUTH_VERIFY_URL%%): prefilterTransform が置換する。
  *    サイト設定から決まる静的な値なのでコンパイル時に焼き込んでよい。
- *  - 状態系 (%%ECAUTH_PASSWORD_LOGIN_*%%): outputfilterTransform が置換する。
+ *  - 状態系 (%%ECAUTH_PASSWORD_LOGIN_*%%) と auth-js の URL: outputfilterTransform が置換する。
  *    prefilterTransform はコンパイル時にしか走らないため、ここで焼き込むと
  *    templates_c が残る限り古い状態が表示され続ける。
  *}-->
-<script src="https://cdn.ec-auth.io/auth-js/0.1.3/ecauth-auth.umd.js"></script>
+<script src="%%ECAUTH_AUTH_JS_URL%%"></script>
 <script>
 (function () {
     // EcAuthLogin2::outputfilterTransform() が毎リクエスト置換する。

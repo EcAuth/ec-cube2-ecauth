@@ -108,7 +108,12 @@ class LC_Page_EcAuthLogin2_Callback extends LC_Page_Ex
             GC_Utils_Ex::gfPrintLog('[EcAuthLogin2] B2B callback missing code_verifier in session');
         }
 
-        $tokenResult = $objHelper->exchangeTokenForB2B($code, $redirectUri, $codeVerifier);
+        $tokenResult = $objHelper->exchangePasskeyToken(
+            SC_Helper_EcAuthLogin2::CLIENT_ADMIN,
+            $code,
+            $redirectUri,
+            $codeVerifier
+        );
         if ($tokenResult['status'] !== 200) {
             $this->handleError('token_error', '認証に失敗しました。', 'b2b');
 
@@ -122,7 +127,7 @@ class LC_Page_EcAuthLogin2_Callback extends LC_Page_Ex
 
             return;
         }
-        $b2bSubject = $objHelper->extractSubFromIdToken($idToken);
+        $b2bSubject = $objHelper->extractSubFromIdToken(SC_Helper_EcAuthLogin2::CLIENT_ADMIN, $idToken);
         if ($b2bSubject === null) {
             $this->handleError('invalid_id_token', '認証に失敗しました。', 'b2b');
 

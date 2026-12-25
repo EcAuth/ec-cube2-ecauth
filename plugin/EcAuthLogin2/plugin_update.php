@@ -101,6 +101,12 @@ class plugin_update
         }
 
         // --- 適用フェーズ ---
+        // (0) 列・索引・表を追加する。ファイルより先に行う。失敗すると本体は SQL の
+        //     エラーで処理ごと終了するが、追加した列は旧バージョンに影響しないので、
+        //     旧バージョンのまま動き続け、アップデートをやり直せる。
+        $schema = require $srcDir.'schema.php';
+        $schema->apply();
+
         // (1) プラグイン保存ディレクトリを最新化する。
         //     templates/ や config.php は PLUGIN_UPLOAD_REALDIR から直接読まれるため、
         //     このコピーだけで反映される（fileMap には載っていない）。

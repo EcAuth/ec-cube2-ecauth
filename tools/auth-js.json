@@ -1,0 +1,7 @@
+{
+    "package": "@ecauth/auth-js",
+    "version": "0.2.0",
+    "commit": "2b8030c",
+    "file": "plugin/EcAuthLogin2/html/plugin/ecauth-auth.umd.js",
+    "sha256": "150cfe799f4cf8b9ee4f9e3c1070bc235029527e67849d1258b94752534ea406"
+}
