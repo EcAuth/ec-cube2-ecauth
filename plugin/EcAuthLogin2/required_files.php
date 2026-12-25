@@ -49,6 +49,7 @@ return array(
     'data/class/helper/SC_Helper_EcAuthLogin2.php',
     'data/class/helper/SC_Helper_EcAuthLogin2_BaseUrl.php',
     'data/class/helper/SC_Helper_EcAuthLogin2_CustomerPasskey.php',
+    'data/class/helper/SC_Helper_EcAuthLogin2_CustomerSync.php',
     'data/class/helper/SC_Helper_EcAuthLogin2_FrontClient.php',
     'data/class/helper/SC_Helper_EcAuthLogin2_IdToken.php',
     'data/class/helper/SC_Helper_EcAuthLogin2_Jwks.php',

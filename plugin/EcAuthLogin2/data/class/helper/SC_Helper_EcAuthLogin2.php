@@ -83,6 +83,24 @@ class SC_Helper_EcAuthLogin2
      */
     public const EXTERNAL_ID_PREFIX = 'member:';
 
+    /** @var int 接続を打ち切る秒数 */
+    private $connectTimeout = 30;
+
+    /** @var int 通信全体を打ち切る秒数 */
+    private $requestTimeout = 30;
+
+    /**
+     * EcAuth との通信を打ち切る時間を変える
+     *
+     * @param int $connect 接続までの秒数
+     * @param int $request 通信全体の秒数
+     */
+    public function setTimeouts($connect, $request)
+    {
+        $this->connectTimeout = $connect;
+        $this->requestTimeout = $request;
+    }
+
     /**
      * プラグイン設定を取得
      *
@@ -1310,7 +1328,8 @@ class SC_Helper_EcAuthLogin2
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_TIMEOUT => 30,
+            CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
+            CURLOPT_TIMEOUT => $this->requestTimeout,
         ));
         if ($body !== null) {
             curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
