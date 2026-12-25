@@ -97,6 +97,26 @@ require** して配置する。`plugin_info.php` の `$PLUGIN_VERSION` を上げ
 なお `plugin_update::update()` は配置後に `SC_Utils_Ex::clearCompliedTemplate()` を呼ぶので、
 テンプレート改変（後述）はアップデート経路でも反映される。
 
+### 列・索引・表は schema.php に足す
+
+インストール（`EcAuthLogin2::doInstall()`）とアップデート（`plugin_update.php`）の両方が
+`schema.php` を実行する。アップデート中は旧版の `EcAuthLogin2` クラスが読み込み済みなので、
+クラスのメソッドではなくファイルを直接 require する。**何度実行しても同じ形になるように書く。**
+足したら `tests/check-schema.sh` の一覧にも足す。CI が新規インストールと 1.1.1 からのアップデートの
+両方で照合する。
+
+### 同梱した auth-js を差し替えるとき
+
+CDN ではなく `html/plugin/ecauth-auth.umd.js` を配置して読む。差し替えるときは次の 3 つを揃える
+（`BundledAuthJsTest` が食い違いを検出する）。
+
+1. `plugin/EcAuthLogin2/html/plugin/ecauth-auth.umd.js`
+2. `tools/auth-js.json` の `version` と `sha256`
+3. `EcAuthLogin2::AUTH_JS_VERSION`（`{version}-{sha256 の先頭 12 桁}`。URL に付けて古いキャッシュを避ける）
+
+リリース時に `tools/verify-auth-js.sh` が npm の公開版と一致するかを確かめるので、
+**auth-js を先に npm へ公開する**。
+
 ### logo.png
 
 プラグイン管理画面に表示されるロゴ。**縦 65 × 横 65 ピクセル**（マニュアル 3-2）。
@@ -224,12 +244,23 @@ $objPlugin->doAction($parent_class_name.'_action_before', [$this]);
 1. **`$filename` はフレーム側の名前になる。** 出力フィルタが受け取るのは描画された
    最終 HTML で、管理ログイン画面では `login.tpl` ではなく **`login_frame.tpl`**
    （`LOGIN_FRAME`）が渡る。prefilter とは値が違う。フレーム名はエラー画面とも共通なので、
-   判定は `$filename` ではなく**プレースホルダの有無**（`strpos` 1 回）で行う
+   判定は `$filename` ではなく**プレースホルダの有無**（`strpos`）で行う。プレースホルダを足したら、早期 return の条件も見直す
 2. 出力フィルタはサイト全体の全ページで走る。無関係なページで即座に抜けること
 
 リクエスト内で状態を受け渡す先は**プラグインインスタンスのプロパティ**。
 `SC_Helper_Plugin::load()` が生成したインスタンスに全フックがバインドされるので、
 `LC_Page_Admin_Index_action_before` で立てたフラグを出力フィルタから読める。
+
+**新しいプレースホルダは、値が固定でも `outputfilterTransform` で置換する。** アップデート直後は
+OPcache に旧版のクラスが残り（`opcache.revalidate_freq` の既定は 2 秒）、旧版の `prefilterTransform` が
+新しいテンプレートをコンパイルすることがある。コンパイル時に置換すると、旧版が知らない
+プレースホルダが `templates_c` に残り続け、画面が壊れたままになる。
+
+**店舗の画面は `prefilterTransform` を使わず、`outputfilterTransform` だけで差し込む**
+（`insertCustomerPasskey()`）。上と同じ理由で、旧版がコンパイルすると目印そのものが入らないため。
+対象の画面は `$filename` ではなく `$objPage->tpl_mainpage` で見分ける。ログインのボタンは `</body>` の前に出し、
+JavaScript でフォームの中へ移す。2.17 系のスマートフォン用は jQuery Mobile がボタンを装飾するので
+`data-role="none"` を付ける。
 
 ### ページオブジェクトに動的プロパティを足さない
 
@@ -282,8 +313,9 @@ try/catch で束ねられない。先に `client_id` を保存するとクリア
 管理画面から復旧できなくなる（手動 SQL 送り）。逆順なら落ちても接続先は旧のままで、
 保存し直せばやり直せる。
 
-`dtb_customer.ecauth_subject` は触らない。あちらは B2C の `sub` で、発番するのは
-プラグインではなく EcAuth 側であり、テナントが変われば別の値が降ってきて衝突しないため。
+`dtb_customer.ecauth_subject` は、お客様用の Client ID を**別のものに変えたとき**だけ
+`clearCustomerEcauthSubjects()` で消す。比べる相手は `front_client_id` ではなく
+`front_subject_client_id`（空にして保存した後も残る）なので、いったん空にして同じ値に戻しても消えない。
 
 自動クリアが効かない環境（旧バージョンのまま運用している等）でこの症状に当たった場合、
 EcAuth 側のログに `Failed to create or retrieve B2BUser: <uuid>` が出ていればこれ。
@@ -329,6 +361,31 @@ UPDATE dtb_member SET ecauth_subject = NULL, update_date = CURRENT_TIMESTAMP WHE
 管理画面側で同じ問題が起きないのは、`LC_Page_Admin::init()` が `parent::init()` を呼ばず
 完全に上書きしているため。フロント側の `LC_Page_*` を新設するときだけ気にすればよい。
 
+### 画面を出すページは、本体のページの配置を借りる
+
+マイページのパスキー画面（`LC_Page_EcAuthLogin2_CustomerPasskey`）は `dtb_pagelayout` に行を足さず、
+`skip_load_page_layout` を立ててから `sfGetPageLayout()` で「MYページ」の配置を読む。行を足すとテンプレートを
+本体のディレクトリに置く必要があり、店舗が変えた配置とも別になるため。
+
+### 会員の変更はリクエストの終わりに読み直して見つける
+
+会員の更新を 1 か所で捕まえるフックは本体に無い。退会や会員情報の変更は `sendRedirect()` で終わるので、
+`_action_after` も呼ばれない。`SC_Helper_EcAuthLogin2_CustomerSync` は、処理の前に会員の行を控え、
+`register_shutdown_function` で読み直して比べる。
+
+- **入口は `preProcess()`**。本体は `method_exists()` で確かめてから全ページのスーパーフックに登録する。
+  `$HOOK_POINTS` に足すと、アップデート直後に OPcache に残った旧版のクラスで無いメソッドを呼び、PHP 8 では画面が落ちる
+- 会員を変更する画面を増やしたら `resolveTarget()` にも足す
+- リクエストの終わりに `inTransaction()` なら、本体の処理が途中で終わっている。記録も送信もしない
+- 送るときは会員の行を `FOR UPDATE` でロックして、状態を読み直す。PostgreSQL は `SET` を PREPARE できないので、
+  ロック待ちの上限は `set_config()` で指定する
+
+### 会員のログインに SC_Customer::setLogin() を使わない
+
+メールアドレスで会員を引き、携帯メールアドレスにも一致するので、別の会員でログインし得る。`ecauth_subject` で
+1 件に決まった会員の行を `customer_data` に入れて `startSession()` を呼び、その後でセッション ID を作り直す。
+顧客用の API では `SC_Helper_Session::isValidToken()` も使わない。一致しないと画面のトークンごと消すため。
+
 ### EcAuth API の日時は ISO 8601 (UTC)
 
 `created_at` / `last_used_at` は `2026-08-07T09:53:16+00:00` 形式で返る。表示するときは
@@ -343,6 +400,16 @@ UPDATE dtb_member SET ecauth_subject = NULL, update_date = CURRENT_TIMESTAMP WHE
 `SC_Helper_EcAuthLogin2::CLIENT_RESOLVE_PATH` / `DEFAULT_DISCOVERY_URL` を参照。
 `client-resolve` の応答は無条件に信頼せず `SC_Helper_EcAuthLogin2_BaseUrl` で検証している
 （応答が汚染されるとトークン交換先ごと攻撃者のホストに向くため）。
+
+### Client は管理者用とお客様用の 2 つ
+
+Client ID の形は管理者用が `ec-{組織コード}-{32 桁}`、お客様用が `ec-{組織コード}-front-{32 桁}`。
+逆の欄に入れると管理者全員の紐付けを消しかねないので、設定画面は**保存前に**止める。
+組織コード自体が `-front` で終わることがあり、形だけでは決まらない。判定は
+`SC_Helper_EcAuthLogin2_FrontClient` に置き、EC-CUBE 4 系プラグインの `FrontClientPolicy` と規則を揃える。
+
+会員のパスキーの規則（`SC_Helper_EcAuthLogin2_CustomerPasskey`）と回数の上限（`SC_Helper_EcAuthLogin2_RateLimit`）も、
+4 系の `CustomerPasskeyService` とレート制限の設定に揃える。片方だけを変えない。
 
 ## コーディング規約
 

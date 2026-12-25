@@ -33,6 +33,8 @@
 .ecauth-config table.list th {
     width: 34%;
     word-break: break-word;
+    /* 本体の背景画像は高さが足りず、背の高い行では下側に帯が出る。 */
+    background: #f4f5f5;
 }
 .ecauth-config table.list td {
     word-break: break-word;
@@ -69,7 +71,7 @@
         <ol style="margin: 0.5em 0 1em 1.5em;">
             <li style="margin-bottom: 0.3em;">下の「EcAuth に申し込む」ボタンから申込フォームを開き、メールアドレスとサイトの情報を入力します。</li>
             <li style="margin-bottom: 0.3em;">入力したメールアドレス宛に確認メールが届きます。メール内のリンクを開くと、EcAuth のアカウントが作成されます。</li>
-            <li>EcAuth のマイページに Client ID と Client Secret が表示されます。これを下の設定欄に入力し、「登録」ボタンを押してください。</li>
+            <li>EcAuth のマイページに管理者用の Client ID と Client Secret が表示されます。これを下の設定欄に入力し、「登録」ボタンを押してください。</li>
         </ol>
         <p>
             <a class="btn-action" id="ecauth-signup-link" href="<!--{$signup_url|h}-->" target="_blank" rel="noopener noreferrer">EcAuth に申し込む</a>
@@ -87,10 +89,11 @@
     <form name="form1" id="form1" method="post" action="">
         <input type="hidden" name="<!--{$smarty.const.TRANSACTION_ID_NAME}-->" value="<!--{$transactionid}-->" />
         <input type="hidden" name="mode" value="save" />
+        <input type="hidden" name="shown_front_subject_client_id" value="<!--{$saved_front_subject_client_id|h}-->" />
 
         <table class="list">
             <tr>
-                <th>Client ID <span style="color: #e60012;">*</span></th>
+                <th>管理者用<br />Client ID <span style="color: #e60012;">*</span></th>
                 <td>
                     <!--{* client_id は "ec-{組織コード}-{UUID32桁}" で 50 文字を超えうる。
                            maxlength が短いとブラウザが静かに切り詰め、Base URL の自動解決に失敗する。 *}-->
@@ -102,17 +105,39 @@
                 </td>
             </tr>
             <tr>
-                <th>Client Secret <!--{if !$has_client_secret}--><span style="color: #e60012;">*</span><!--{/if}--></th>
+                <th>管理者用<br />Client Secret <!--{if !$has_client_secret}--><span style="color: #e60012;">*</span><!--{/if}--></th>
                 <td>
                     <input type="password" name="client_secret" value="" size="60" maxlength="<!--{$smarty.const.MTEXT_LEN}-->"
                         placeholder="<!--{if $has_client_secret}-->●●●●●●●●●●●●●●●●（保存済み。変更時のみ入力）<!--{/if}-->" autocomplete="new-password" />
                 </td>
             </tr>
             <tr>
+                <th>お客様用<br />Client ID</th>
+                <td>
+                    <!--{* data-saved は、会員のパスキーが紐付いている Client ID。空にして保存した後も残る。 *}-->
+                    <input type="text" name="front_client_id" id="ecauth-front-client-id" value="<!--{$arrForm.front_client_id.value|h}-->" data-saved="<!--{$saved_front_subject_client_id|h}-->" size="60" maxlength="<!--{$smarty.const.MTEXT_LEN}-->" />
+                    <p style="color: #666; font-size: 0.9em;">ショップの会員がパスキーでログインできるようにする設定です。EcAuth のマイページで、お客様用の Client ID と Client Secret を確認して入力してください。使わない場合は空のままで構いません。</p>
+                    <p style="color: #666; font-size: 0.9em;">別の Client ID に変更すると、会員が登録したパスキーは使えなくなり、登録し直しが必要になります。空にすると会員のパスキーは使えなくなりますが、同じ Client ID に戻せばまた使えます。</p>
+                </td>
+            </tr>
+            <tr>
+                <th>お客様用<br />Client Secret</th>
+                <td>
+                    <input type="password" name="front_client_secret" value="" size="60" maxlength="<!--{$smarty.const.MTEXT_LEN}-->"
+                        placeholder="<!--{if $has_front_client_secret}-->●●●●●●●●●●●●●●●●（保存済み。変更時のみ入力）<!--{/if}-->" autocomplete="new-password" />
+                    <!--{if !$customer_confirm_mail_enabled}-->
+                    <div id="ecauth-customer-confirm-mail-notice" style="margin-top: 0.8em; padding: 0.6em; background: #fff8e1; border: 1px solid #e0c36a; border-radius: 4px; font-size: 0.9em;">
+                        会員登録時の確認メールが無効になっています。お客様用のパスキーを使う場合は、有効にすることをおすすめします。無効のままでは、パスキーだけでの新規会員登録を使えません。<br />
+                        「システム設定 &gt; パラメーター設定」の <strong style="font-weight: normal;">CUSTOMER_CONFIRM_MAIL</strong> を true にすると有効になります。
+                    </div>
+                    <!--{/if}-->
+                </td>
+            </tr>
+            <tr>
                 <th>EcAuth Base URL</th>
                 <td>
                     <input type="url" name="ecauth_base_url" value="<!--{$arrForm.ecauth_base_url.value|h}-->" size="60" maxlength="<!--{$smarty.const.URL_LEN}-->" placeholder="https://shop1.ec-auth.io" />
-                    <p style="color: #666; font-size: 0.9em;">通常は未入力で構いません。Client ID から自動解決されます。</p>
+                    <p style="color: #666; font-size: 0.9em;">通常は未入力で構いません。管理者用 Client ID から自動解決されます。</p>
                 </td>
             </tr>
             <tr>
@@ -177,31 +202,40 @@
 
 <script>
 (function () {
-    // 接続先テナント（client_id）を変えると、サーバー側で全管理者の
-    // ecauth_subject をクリアする（登録済みパスキーの紐付けが切れる）。
+    // 接続先（Client ID）を変えると、サーバー側で登録済みパスキーの紐付けを解除する。
     // 取り返しのつく操作ではないので、送信前に確認を挟む。
-    // なお確認はあくまで UI 上の保険で、実際のクリアは保存処理側が
-    // 新旧 client_id の比較で判断する（JS を経由しない送信でも整合する）。
+    // なお確認はあくまで UI 上の保険で、実際の解除は保存処理側が
+    // 新旧の Client ID の比較で判断する（JS を経由しない送信でも整合する）。
     var form = document.getElementById('form1');
-    var input = document.getElementById('ecauth-client-id');
-    if (!form || !input) { return; }
+    var admin = document.getElementById('ecauth-client-id');
+    var front = document.getElementById('ecauth-front-client-id');
+    if (!form || !admin || !front) { return; }
+
+    // サーバー側の hasClientIdChanged() は新旧どちらも trim して比べるので、合わせる。
+    // 初回登録（保存済みの値が空）と、値が変わっていない場合は確認しない。
+    function isChanged(input) {
+        var saved = (input.getAttribute('data-saved') || '').replace(/^\s+|\s+$/g, '');
+
+        return saved !== '' && saved !== input.value.replace(/^\s+|\s+$/g, '');
+    }
 
     form.addEventListener('submit', function (event) {
-        // サーバー側の hasClientIdChanged() は新旧どちらも trim して比べる。
-        // ここで saved を trim しないと、空白付きで保存された値のときだけ
-        // 「確認ダイアログは出るのにクリアはされない」という食い違いが起きる。
-        var saved = (input.getAttribute('data-saved') || '').replace(/^\s+|\s+$/g, '');
-        var current = input.value.replace(/^\s+|\s+$/g, '');
-        // 初回登録（saved が空）と、値が変わっていない場合は確認しない。
-        if (saved === '' || saved === current) { return; }
-
-        var ok = window.confirm(
-            '接続先のテナント (Client ID) を変更しようとしています。\n\n'
-            + '登録済みのパスキーはすべて使えなくなり、EcAuth との紐付けが解除されます。\n'
+        if (isChanged(admin) && !window.confirm(
+            '接続先のテナント (管理者用 Client ID) を変更しようとしています。\n\n'
+            + '管理者の登録済みのパスキーはすべて使えなくなり、EcAuth との紐付けが解除されます。\n'
             + '各管理者は、パスワードでログインしてパスキーを登録し直す必要があります。\n\n'
             + '続行しますか？'
-        );
-        if (!ok) {
+        )) {
+            event.preventDefault();
+
+            return;
+        }
+        // 空にするだけなら紐付けは残るので、確認しない。
+        if (front.value.replace(/\s/g, '') !== '' && isChanged(front) && !window.confirm(
+            'お客様用 Client ID を変更しようとしています。\n\n'
+            + '会員が登録したパスキーはすべて使えなくなり、登録し直しが必要になります。\n\n'
+            + '続行しますか？'
+        )) {
             event.preventDefault();
         }
     });

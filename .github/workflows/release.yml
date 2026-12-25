@@ -10,6 +10,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # 同梱した auth-js が、公開済みの版と違うまま配布されるのを防ぐ。
+      - name: Verify bundled auth-js against npm
+        run: tools/verify-auth-js.sh
+
       # 配布アーカイブの組み立ては tools/build-archive.sh に一本化する。
       # ここで cp を並べ直すと、プラグインにファイルを追加したときに
       # 追従漏れが起きる（実際、旧実装は現在のディレクトリ構成に追従できて

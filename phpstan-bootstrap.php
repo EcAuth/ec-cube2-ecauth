@@ -9,6 +9,8 @@
  */
 
 defined('HTML_REALDIR') || define('HTML_REALDIR', '');
+defined('CACHE_REALDIR') || define('CACHE_REALDIR', '');
+defined('DB_TYPE') || define('DB_TYPE', 'pgsql');
 defined('DATA_REALDIR') || define('DATA_REALDIR', '');
 defined('CLASS_REALDIR') || define('CLASS_REALDIR', '');
 defined('CLASS_EX_REALDIR') || define('CLASS_EX_REALDIR', '');
@@ -41,3 +43,7 @@ defined('MTEXT_LEN') || define('MTEXT_LEN', 200);
 defined('URL_LEN') || define('URL_LEN', 1024);
 defined('LOGIN_RETRY_INTERVAL') || define('LOGIN_RETRY_INTERVAL', 3);
 defined('SAFE') || define('SAFE', false);
+defined('DEVICE_TYPE_MOBILE') || define('DEVICE_TYPE_MOBILE', 1);
+defined('DEVICE_TYPE_SMARTPHONE') || define('DEVICE_TYPE_SMARTPHONE', 2);
+defined('DIR_INDEX_PATH') || define('DIR_INDEX_PATH', '');
+defined('PENDING_ORDER_CANCEL_FLAG') || define('PENDING_ORDER_CANCEL_FLAG', true);

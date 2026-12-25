@@ -49,6 +49,26 @@ class EcAuthLogin2
     public const PLACEHOLDER_PASSWORD_LOGIN_DISABLED = '%%ECAUTH_PASSWORD_LOGIN_DISABLED%%';
     public const PLACEHOLDER_PASSWORD_LOGIN_REJECTED = '%%ECAUTH_PASSWORD_LOGIN_REJECTED%%';
 
+    /**
+     * auth-js の URL のプレースホルダ。これも outputfilterTransform で置換する。
+     *
+     * アップデート直後は OPcache に残った旧版のクラスが新しいテンプレートをコンパイルすることがある。
+     * コンパイル時に置換すると、旧版が知らないプレースホルダが templates_c に残り続け、
+     * パスキーでログインできなくなる。
+     */
+    public const PLACEHOLDER_AUTH_JS_URL = '%%ECAUTH_AUTH_JS_URL%%';
+
+    /** 会員のログイン画面のテンプレートで、設定値（JSON）を埋める位置 */
+    public const PLACEHOLDER_CUSTOMER_LOGIN = '%%ECAUTH_CUSTOMER_LOGIN%%';
+
+    /**
+     * 同梱した auth-js の版と、ファイルの SHA-256 の先頭 12 桁。
+     *
+     * 読み込む URL に付け、プラグインを更新したときにブラウザの古いキャッシュを使わせない。
+     * ファイルを差し替えたら、tools/auth-js.json と一緒に変える。
+     */
+    public const AUTH_JS_VERSION = '0.2.0-150cfe799f4c';
+
     /** @var array プラグイン情報 */
     protected $arrSelfInfo;
 
@@ -101,6 +121,16 @@ class EcAuthLogin2
     public static function getLegacyFileMap()
     {
         return require __DIR__.'/filemap_legacy.php';
+    }
+
+    /**
+     * 同梱した auth-js の URL。
+     *
+     * @return string
+     */
+    public static function getAuthJsUrl()
+    {
+        return PLUGIN_HTML_URLPATH.'EcAuthLogin2/ecauth-auth.umd.js?v='.self::AUTH_JS_VERSION;
     }
 
     public function __construct(array $arrSelfInfo)
@@ -179,8 +209,25 @@ class EcAuthLogin2
     }
 
     /**
+     * 本体が全ページの処理の前に呼ぶ（スーパーフック）。会員の変更を EcAuth に伝える準備をする。
+     *
+     * plugin_info.php の $HOOK_POINTS には書かない。本体はこのメソッドがあるときだけ登録するので、
+     * アップデート直後に旧版のクラスが OPcache に残っていても、無いメソッドを呼んで画面が落ちることがない。
+     *
+     * @param LC_Page_Ex $objPage
+     *
+     * @return void
+     */
+    public function preProcess($objPage)
+    {
+        require_once PLUGIN_UPLOAD_REALDIR . 'EcAuthLogin2/data/class/helper/SC_Helper_EcAuthLogin2.php';
+        require_once PLUGIN_UPLOAD_REALDIR . 'EcAuthLogin2/data/class/helper/SC_Helper_EcAuthLogin2_CustomerSync.php';
+        SC_Helper_EcAuthLogin2_CustomerSync::start($objPage);
+    }
+
+    /**
      * インストール処理。冪等。
-     * - dtb_customer / dtb_member に ecauth_subject カラムを追加
+     * - 列・索引・表を追加（schema.php）
      * - dtb_plugin.free_field1 が空なら空 JSON を初期投入
      * - PLUGIN_UPLOAD_REALDIR/EcAuthLogin2/ 配下のファイルを EC-CUBE のディレクトリツリーへコピー
      */
@@ -190,8 +237,8 @@ class EcAuthLogin2
         // カラムと初期設定だけが残った中途半端な状態になるため。
         $this->verifyRequiredFiles();
 
-        $this->ensureEcAuthSubjectColumn('dtb_customer');
-        $this->ensureEcAuthSubjectColumn('dtb_member', true);
+        $schema = require __DIR__.'/schema.php';
+        $schema->apply();
         $this->initializeDefaultConfig();
         $this->copyPluginFiles();
         // 1.0.4 以前が入っていた環境に上書きインストールした場合の残骸を掃除する。
@@ -317,7 +364,7 @@ class EcAuthLogin2
      * $filename では判定しない。出力フィルタが受け取るのは描画された最終 HTML で、
      * ファイル名はフレーム側（login_frame.tpl）になる。フレーム名はエラー画面とも
      * 共通で、本体の LOGIN_FRAME 定数にも依存する。プレースホルダ自体の有無を見る方が
-     * 対象を取り違えず、無関係なページでは strpos 1 回で抜けられる。
+     * 対象を取り違えず、無関係なページでは strpos だけで抜けられる。
      *
      * 置換されなかった場合（このフックが未登録の古いインストール等）、
      * JS 側の比較は false になり「無効化されていない」と扱われる。UI は
@@ -332,7 +379,11 @@ class EcAuthLogin2
      */
     public function outputfilterTransform(&$source, $objPage, $filename)
     {
-        if (strpos($source, self::PLACEHOLDER_PASSWORD_LOGIN_DISABLED) === false) {
+        $this->insertCustomerPasskey($source, $objPage);
+
+        if (strpos($source, self::PLACEHOLDER_PASSWORD_LOGIN_DISABLED) === false
+            && strpos($source, self::PLACEHOLDER_AUTH_JS_URL) === false
+        ) {
             return;
         }
 
@@ -340,13 +391,141 @@ class EcAuthLogin2
             array(
                 self::PLACEHOLDER_PASSWORD_LOGIN_DISABLED,
                 self::PLACEHOLDER_PASSWORD_LOGIN_REJECTED,
+                self::PLACEHOLDER_AUTH_JS_URL,
             ),
             array(
                 self::isAdminPasswordLoginDisabled() ? '1' : '0',
                 $this->adminPasswordLoginRejected ? '1' : '0',
+                self::getAuthJsUrl(),
             ),
             $source
         );
+    }
+
+    /**
+     * 店舗の画面に、会員のパスキーの部品を差し込む。
+     *
+     * prefilterTransform を使わないのは、アップデート直後に OPcache に残った旧版のクラスが
+     * テンプレートをコンパイルすると、部品の無い templates_c が残り続けるため。
+     *
+     * @param string $source 描画済みの HTML
+     * @param LC_Page_Ex $objPage
+     *
+     * @return void
+     */
+    protected function insertCustomerPasskey(&$source, $objPage)
+    {
+        if (!is_object($objPage)) {
+            return;
+        }
+
+        // ブロックやエラー画面でも呼ばれるので、対象の画面かどうかを先に見る
+        $template = empty($objPage->tpl_mainpage) ? '' : (string) $objPage->tpl_mainpage;
+        $isMypage = !empty($objPage->tpl_login) && !empty($objPage->tpl_mypageno);
+        $screen = preg_match('#(?:^|/)(?:(mypage)/login|(shopping)/index)\.tpl$#', $template, $matches)
+            ? end($matches)
+            : null;
+        if (!$isMypage && $screen === null) {
+            return;
+        }
+        if (SC_Display_Ex::detectDevice() === DEVICE_TYPE_MOBILE) {
+            return;
+        }
+
+        require_once PLUGIN_UPLOAD_REALDIR . 'EcAuthLogin2/data/class/helper/SC_Helper_EcAuthLogin2_CustomerPasskey.php';
+        $objHelper = new SC_Helper_EcAuthLogin2();
+        $objPasskey = new SC_Helper_EcAuthLogin2_CustomerPasskey($objHelper);
+        if (!$objPasskey->isAvailable()) {
+            return;
+        }
+
+        if ($isMypage) {
+            $source = self::insertMypageNaviItem($source, $objPage->tpl_mypageno === 'ecauth_passkey');
+
+            return;
+        }
+
+        if ($screen === SC_Helper_EcAuthLogin2_CustomerPasskey::SCREEN_MYPAGE) {
+            $_SESSION['ecauth_customer_login_return'] = self::toReturnPath(
+                isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : ''
+            );
+        }
+        $hasError = !empty($_SESSION['ecauth_customer_login_error']);
+        unset($_SESSION['ecauth_customer_login_error']);
+
+        $source = $this->insertBeforeBodyEnd($source, self::renderCustomerLogin(array(
+            'authJsUrl' => self::getAuthJsUrl(),
+            'optionsUrl' => ROOT_URLPATH . 'ecauth/customer/login-options.php?screen=' . $screen,
+            'verifyUrl' => ROOT_URLPATH . 'ecauth/customer/login-verify.php',
+            'csrfToken' => (string) SC_Helper_Session_Ex::getToken(),
+            'hasError' => $hasError,
+        )));
+    }
+
+    /**
+     * ログイン画面に出す部品の HTML。
+     *
+     * @param array $settings 画面の JavaScript に渡す値
+     *
+     * @return string
+     */
+    public static function renderCustomerLogin(array $settings)
+    {
+        $html = (string) file_get_contents(__DIR__ . '/templates/front/plg_EcAuthLogin2_login_passkey.tpl');
+
+        return str_replace(
+            self::PLACEHOLDER_CUSTOMER_LOGIN,
+            (string) json_encode($settings, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
+            $html
+        );
+    }
+
+    /**
+     * マイページのナビに「パスキー」を足す。ナビが見つからなければ何もしない。
+     *
+     * @param string $source
+     * @param bool $selected
+     *
+     * @return string
+     */
+    public static function insertMypageNaviItem($source, $selected)
+    {
+        $item = '<li class="nav_ecauth_passkey"><a href="' . ROOT_URLPATH . 'mypage/ecauth_passkey.php"'
+            . ' class="' . ($selected ? 'selected' : '') . '" rel="external">パスキー</a></li>';
+
+        // PC は ul.mynavi_list、スマートフォンは #mypage_nav の中の ul
+        $result = preg_replace_callback(
+            '#(<ul[^>]*\bmynavi_list\b[^>]*>|<nav[^>]*\bid="mypage_nav"[^>]*>)(.*?)(</ul>)#s',
+            function ($matches) use ($item) {
+                // スマートフォンの本体の CSS は、項目ごとのクラスに幅を決め、最後の項目だけ右の罫線を
+                // 消して 1 行に収めている。最後でなくなる「退会手続き」が次の行に落ちないようにする。
+                $style = strpos($matches[1], '<nav') === 0
+                    ? '<style>#mypage_nav ul li.nav_ecauth_passkey { width: 33%; }'
+                        . ' #mypage_nav ul li.nav_refusal { border-right: none; }</style>'
+                    : '';
+
+                return $style . $matches[1] . $matches[2] . $item . $matches[3];
+            },
+            $source,
+            1
+        );
+
+        // 照合に失敗しても、画面を空にしない
+        return $result === null ? $source : $result;
+    }
+
+    /**
+     * ログインの後に戻るパスを、店舗の URL からの相対パスにする。
+     *
+     * @param string $requestUri
+     *
+     * @return string 店舗の外を指し得るものは mypage/
+     */
+    public static function toReturnPath($requestUri)
+    {
+        $path = strpos($requestUri, ROOT_URLPATH) === 0 ? substr($requestUri, strlen(ROOT_URLPATH)) : '';
+
+        return preg_match('#\Amypage/[\x21-\x5b\x5d-\x7e]*\z#', $path) ? $path : 'mypage/';
     }
 
     /**
@@ -610,94 +789,44 @@ class EcAuthLogin2
             $script
         );
 
-        // </body> 直前に挿入（無い場合は末尾追加）
-        // 置換は callback 形式にする。$script は JS なので `$0` `$1` のような
-        // メタ文字を含みうるが、preg_replace の置換文字列ではそれが後方参照として
-        // 展開され、スクリプトが静かに壊れる（`$0` がマッチした </body> に化ける）。
-        // @see insertB2CLoginButton() の同じ対処
-        if (stripos($source, '</body>') !== false) {
-            $source = preg_replace_callback(
-                '/<\/body>/i',
-                function ($matches) use ($script) {
-                    return $script . "\n" . $matches[0];
-                },
-                $source,
-                1
-            );
+        $source = $this->insertBeforeBodyEnd($source, $script);
+    }
 
-            return;
+    /**
+     * </body> の直前に挿入する。無ければ末尾に足す。
+     *
+     * 置換は callback 形式にする。$html は JS を含むので `$0` `$1` のような
+     * メタ文字を含みうるが、preg_replace の置換文字列ではそれが後方参照として
+     * 展開され、スクリプトが静かに壊れる（`$0` がマッチした </body> に化ける）。
+     *
+     * @see insertB2CLoginButton() の同じ対処
+     *
+     * @param string $source
+     * @param string $html
+     *
+     * @return string
+     */
+    private function insertBeforeBodyEnd($source, $html)
+    {
+        if (stripos($source, '</body>') === false) {
+            return $source . $html;
         }
-        $source .= $script;
+
+        $result = preg_replace_callback(
+            '/<\/body>/i',
+            function ($matches) use ($html) {
+                return $html . "\n" . $matches[0];
+            },
+            $source,
+            1
+        );
+
+        return $result === null ? $source : $result;
     }
 
     // ========================================================================
     // Internal: install ヘルパー
     // ========================================================================
-
-    /**
-     * 列とインデックスを冪等に確保する。
-     * 列だけ存在しインデックスが欠損している環境（途中失敗・手動追加・
-     * 旧バージョンからのアップグレード等）でもインデックスを補修する。
-     *
-     * @param string $table テーブル名
-     * @param bool $unique UNIQUE 制約を付けるか（dtb_member は UNIQUE 必須）
-     */
-    protected function ensureEcAuthSubjectColumn($table, $unique = false)
-    {
-        $objQuery = SC_Query_Ex::getSingletonInstance();
-
-        // (1) 列の確保
-        $columns = $objQuery->listTableFields($table);
-        if (!in_array('ecauth_subject', $columns)) {
-            $objQuery->query('ALTER TABLE ' . $table . ' ADD ecauth_subject VARCHAR(255)');
-            error_log('[EcAuthLogin2] Added ecauth_subject column to ' . $table);
-        }
-
-        // (2) インデックスの確保（列が既存でもインデックスだけ無い状態を補修）
-        $indexName = 'idx_' . $table . '_ecauth_subject';
-        if (!$this->indexExists($table, $indexName)) {
-            if ($unique) {
-                $objQuery->query('CREATE UNIQUE INDEX ' . $indexName . ' ON ' . $table . '(ecauth_subject)');
-            } else {
-                $objQuery->query('CREATE INDEX ' . $indexName . ' ON ' . $table . '(ecauth_subject)');
-            }
-            error_log('[EcAuthLogin2] Created index ' . $indexName . ' on ' . $table);
-        }
-    }
-
-    /**
-     * インデックス存在チェック（PostgreSQL / MySQL 両対応）。
-     * 確認失敗時は false を返し、後続の CREATE INDEX で例外を再表面化させる。
-     *
-     * @param string $table
-     * @param string $indexName
-     * @return bool
-     */
-    protected function indexExists($table, $indexName)
-    {
-        $objQuery = SC_Query_Ex::getSingletonInstance();
-        try {
-            if (defined('DB_TYPE') && DB_TYPE === 'pgsql') {
-                $row = $objQuery->getRow(
-                    'indexname',
-                    'pg_indexes',
-                    'tablename = ? AND indexname = ?',
-                    array($table, $indexName)
-                );
-            } else {
-                $row = $objQuery->getRow(
-                    'INDEX_NAME',
-                    'INFORMATION_SCHEMA.STATISTICS',
-                    'TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?',
-                    array($table, $indexName)
-                );
-            }
-        } catch (Exception $e) {
-            return false;
-        }
-
-        return !empty($row);
-    }
 
     protected function initializeDefaultConfig()
     {
@@ -808,6 +937,7 @@ class EcAuthLogin2
             }
         }
         $this->cleanupEmptyDir(HTML_REALDIR . 'ecauth/passkey');
+        $this->cleanupEmptyDir(HTML_REALDIR . 'ecauth/customer');
         $this->cleanupEmptyDir(HTML_REALDIR . 'ecauth');
         if (defined('ADMIN_DIR')) {
             $this->cleanupEmptyDir(HTML_REALDIR . ADMIN_DIR . 'ecauth/api');

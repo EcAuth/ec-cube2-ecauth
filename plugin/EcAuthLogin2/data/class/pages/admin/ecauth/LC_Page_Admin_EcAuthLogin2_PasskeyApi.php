@@ -170,7 +170,7 @@ class LC_Page_Admin_EcAuthLogin2_PasskeyApi extends LC_Page_Admin_Ex
 
         $deviceName = isset($body['device_name']) && $body['device_name'] !== ''
             ? $body['device_name']
-            : $this->resolveDeviceNameFromUserAgent(isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : null);
+            : SC_Helper_EcAuthLogin2::resolveDeviceName(isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : null);
 
         $result = $objHelper->registerVerify($sessionId, $body['response'], $deviceName);
         if ($result['status'] !== 200) {
@@ -234,47 +234,6 @@ class LC_Page_Admin_EcAuthLogin2_PasskeyApi extends LC_Page_Admin_Ex
         ) {
             $response['clientExtensionResults'] = new stdClass();
         }
-    }
-
-    /**
-     * @param string|null $userAgent
-     * @return string
-     */
-    protected function resolveDeviceNameFromUserAgent($userAgent)
-    {
-        if ($userAgent === null || $userAgent === '') {
-            return 'Unknown device';
-        }
-
-        $browser = 'Browser';
-        if (strpos($userAgent, 'Edg/') !== false || strpos($userAgent, 'Edge/') !== false) {
-            $browser = 'Edge';
-        } elseif (strpos($userAgent, 'OPR/') !== false || strpos($userAgent, 'Opera') !== false) {
-            $browser = 'Opera';
-        } elseif (strpos($userAgent, 'Firefox/') !== false) {
-            $browser = 'Firefox';
-        } elseif (strpos($userAgent, 'Chrome/') !== false) {
-            $browser = 'Chrome';
-        } elseif (strpos($userAgent, 'Safari/') !== false) {
-            $browser = 'Safari';
-        }
-
-        $os = 'Unknown OS';
-        if (strpos($userAgent, 'iPhone') !== false) {
-            $os = 'iOS';
-        } elseif (strpos($userAgent, 'iPad') !== false) {
-            $os = 'iPadOS';
-        } elseif (strpos($userAgent, 'Android') !== false) {
-            $os = 'Android';
-        } elseif (strpos($userAgent, 'Windows') !== false) {
-            $os = 'Windows';
-        } elseif (strpos($userAgent, 'Mac OS X') !== false || strpos($userAgent, 'Macintosh') !== false) {
-            $os = 'macOS';
-        } elseif (strpos($userAgent, 'Linux') !== false) {
-            $os = 'Linux';
-        }
-
-        return $browser . ' on ' . $os;
     }
 
     /**

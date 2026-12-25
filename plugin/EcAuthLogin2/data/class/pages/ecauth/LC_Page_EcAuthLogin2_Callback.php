@@ -12,13 +12,14 @@
 
 require_once CLASS_REALDIR . 'pages/LC_Page.php';
 require_once __DIR__ . '/../../helper/SC_Helper_EcAuthLogin2.php';
+require_once __DIR__ . '/../../helper/SC_Helper_EcAuthLogin2_CustomerPasskey.php';
 
 /**
  * EcAuth コールバックページ。
  *
- * B2C ソーシャルログイン（state が ecauth_state、PKCE 経路）と
- * B2B パスキー（state が ecauth_b2b_state、client_secret + PKCE 経路）の
- * 双方を扱う。state がどちらに一致するかでフローを切り替える。
+ * 会員のパスキー（state は SC_Helper_EcAuthLogin2_CustomerPasskey が保存）と
+ * B2C ソーシャルログイン（state が ecauth_state、PKCE 経路）、
+ * B2B パスキー（state が ecauth_b2b_state、client_secret + PKCE 経路）を扱う。state がどちらに一致するかでフローを切り替える。
  * PKCE の code_verifier はフローごとに別のセッションキーで保持する
  * （B2C: ecauth_code_verifier / B2B: ecauth_b2b_code_verifier）。
  */
@@ -50,6 +51,14 @@ class LC_Page_EcAuthLogin2_Callback extends LC_Page_Ex
     public function action()
     {
         $objHelper = new SC_Helper_EcAuthLogin2();
+
+        $objPasskey = new SC_Helper_EcAuthLogin2_CustomerPasskey($objHelper);
+        $callback = $objPasskey->takeCallback(isset($_GET['state']) ? $_GET['state'] : null);
+        if ($callback !== null) {
+            $this->handleCustomerPasskeyCallback($objPasskey, $callback);
+
+            return;
+        }
 
         if (isset($_GET['error'])) {
             $this->handleError(
@@ -92,6 +101,44 @@ class LC_Page_EcAuthLogin2_Callback extends LC_Page_Ex
     }
 
     /**
+     * 会員のパスキーログインのコールバック。
+     *
+     * @param array{state: string, code_verifier: string, screen: string} $callback
+     */
+    protected function handleCustomerPasskeyCallback(
+        SC_Helper_EcAuthLogin2_CustomerPasskey $objPasskey,
+        array $callback
+    ) {
+        $isShopping = $callback['screen'] === SC_Helper_EcAuthLogin2_CustomerPasskey::SCREEN_SHOPPING;
+        $customer = isset($_GET['code']) && is_string($_GET['code'])
+            ? $objPasskey->resolveCustomer(
+                $_GET['code'],
+                HTTPS_URL . 'ecauth/callback.php',
+                $callback['code_verifier']
+            )
+            : null;
+        if ($customer === null) {
+            GC_Utils_Ex::gfPrintLog('[EcAuthLogin2] Customer passkey login failed');
+            $_SESSION['ecauth_customer_login_error'] = true;
+            SC_Response_Ex::sendRedirect(HTTPS_URL . ($isShopping ? 'shopping/' : 'mypage/login.php'));
+
+            return;
+        }
+
+        // 決済処理中ステータスのロールバック。本体の frontparts/login_check.php と同じ
+        $objPurchase = new SC_Helper_Purchase_Ex();
+        $objPurchase->cancelPendingOrder(PENDING_ORDER_CANCEL_FLAG);
+        $objPasskey->login($customer);
+
+        // 戻り先は、ログイン画面を出したときにサーバー側で保存したもの
+        $returnPath = isset($_SESSION['ecauth_customer_login_return'])
+            ? $_SESSION['ecauth_customer_login_return']
+            : 'mypage/';
+        unset($_SESSION['ecauth_customer_login_return']);
+        SC_Response_Ex::sendRedirect(HTTPS_URL . ($isShopping ? 'shopping/' : $returnPath));
+    }
+
+    /**
      * B2B 管理者パスキーログインのコールバック。
      */
     protected function handleB2BCallback(SC_Helper_EcAuthLogin2 $objHelper, $code)
@@ -108,7 +155,12 @@ class LC_Page_EcAuthLogin2_Callback extends LC_Page_Ex
             GC_Utils_Ex::gfPrintLog('[EcAuthLogin2] B2B callback missing code_verifier in session');
         }
 
-        $tokenResult = $objHelper->exchangeTokenForB2B($code, $redirectUri, $codeVerifier);
+        $tokenResult = $objHelper->exchangePasskeyToken(
+            SC_Helper_EcAuthLogin2::CLIENT_ADMIN,
+            $code,
+            $redirectUri,
+            $codeVerifier
+        );
         if ($tokenResult['status'] !== 200) {
             $this->handleError('token_error', '認証に失敗しました。', 'b2b');
 
@@ -122,7 +174,7 @@ class LC_Page_EcAuthLogin2_Callback extends LC_Page_Ex
 
             return;
         }
-        $b2bSubject = $objHelper->extractSubFromIdToken($idToken);
+        $b2bSubject = $objHelper->extractSubFromIdToken(SC_Helper_EcAuthLogin2::CLIENT_ADMIN, $idToken);
         if ($b2bSubject === null) {
             $this->handleError('invalid_id_token', '認証に失敗しました。', 'b2b');
 
@@ -272,6 +324,14 @@ class LC_Page_EcAuthLogin2_Callback extends LC_Page_Ex
             SC_Response_Ex::sendRedirect(HTTPS_URL . ADMIN_DIR);
 
             return;
+        }
+
+        if ($flow === 'unknown') {
+            // 会員がコールバックを開き直した場合や、セッションが切れていた場合もここに来る
+            $objPasskey = new SC_Helper_EcAuthLogin2_CustomerPasskey();
+            if ($objPasskey->isAvailable()) {
+                $_SESSION['ecauth_customer_login_error'] = true;
+            }
         }
 
         SC_Response_Ex::sendRedirect(HTTPS_URL . 'mypage/login.php');

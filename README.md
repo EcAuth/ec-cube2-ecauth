@@ -1,7 +1,7 @@
 # ec-cube2-ecauth
 
 EC-CUBE 2 系向け EcAuth 認証プラグイン。
-B2B パスキー（管理画面ログイン）を提供する。
+管理画面のパスキーログイン（B2B）と、会員のパスキーログイン（B2C）を提供する。
 
 B2C ソーシャルログイン（OIDC フェデレーション）は実装途中であり、**未提供**。
 フロントのログインボタンは設定値 `enable_b2c_login`（既定 `false`）で抑止されている。
@@ -23,6 +23,8 @@ B2C ソーシャルログイン（OIDC フェデレーション）は実装途�
 | 管理画面パスキーログイン | EC-CUBE 管理者 | WebAuthn / FIDO2 + EcAuth /v1/b2b/passkey/* |
 | 管理画面パスキー管理 | EC-CUBE 管理者 | パスワード再認証 + パスキー登録 / 削除 |
 | 管理画面パスワード認証の無効化 | EC-CUBE 管理者 | `data/config/config.php` の定数で切り替え（後述） |
+| 会員のパスキーログイン | 会員 | マイページと購入手続きのログイン画面 + EcAuth /v1/b2c/passkey/*。お客様用の Client を設定したときだけ出る |
+| 会員のパスキー管理 | 会員 | マイページ「パスキー」。パスワードか登録済みのパスキーで本人確認をしてから追加する |
 | 顧客ソーシャルログイン **（未提供）** | EC-CUBE フロント顧客 | OIDC PKCE フロー（Google / LINE 等の外部 IdP）。既定で無効 |
 
 ## インストール
@@ -32,7 +34,7 @@ B2C ソーシャルログイン（OIDC フェデレーション）は実装途�
 1. [Releases](../../releases) から `EcAuthLogin2-X.Y.Z.tar.gz` をダウンロード（または自前で `./tools/build-archive.sh` で作成）。
 2. EC-CUBE 管理画面 > **オーナーズストア > プラグイン > プラグインを追加する** から tar.gz をアップロードする。
 3. プラグインを **有効化** する。
-4. プラグイン一覧の **「設定」** リンクから `Client ID` / `Client Secret` を入力して保存。
+4. プラグイン一覧の **「設定」** リンクから、管理者用の `Client ID` / `Client Secret` を入力して保存。
 5. （B2B のみ）管理画面 **基本情報管理 > パスキー管理** から「パスキーを追加」してパスワード再認証 → パスキー登録。
    パスキーは管理者ごとに登録するため、**店舗オーナー権限の管理者も各自で登録する**。
 6. ログアウトすると、次回のログイン画面に **「パスキーでログイン」** ボタンが表示される。
@@ -73,7 +75,9 @@ EC-CUBE 2 プラグイン仕様書 §3-3 に従い、フォルダごとではな
 
 GitHub Actions の `E2E (Web Install)` ワークフローで、tar.gz を実際に管理画面からアップロードする経路を毎回検証している。
 
-- `.github/workflows/e2e-web-install.yml` — tar.gz ビルド + `SKIP_PLUGIN_INSTALL=true` で素の EC-CUBE を起動 → Playwright で Web インストール → 設定保存までを検証
+- `.github/workflows/e2e-web-install.yml` — tar.gz ビルド + `SKIP_PLUGIN_INSTALL=true` で素の EC-CUBE を起動 → Playwright で Web インストール → 設定保存までを検証。
+  公開済みの 1.1.1 からのアップデートも同じワークフローで検証する
+- `tests/check-schema.sh` — 新規インストールとアップデートのどちらでも、列・索引・表・フックが同じ形で揃うことを DB で確かめる
 - `tests/web-install.spec.ts` — 上記フローのテスト本体
 - `tests/admin-passkey-flow.spec.ts` — `ECAUTH_E2E_ENABLED=1` 時のみ実行。仮想認証器（CDP `WebAuthn` ドメイン）を使ってパスキー登録〜ログインを検証
 - `tests/ecauth-login.spec.ts` — B2C ソーシャルログインフロー
@@ -116,12 +120,19 @@ ec-cube2-ecauth/
 │   ├── filemap.php                          # ファイル配置表
 │   ├── filemap_legacy.php                   # 1.0.4 以前の旧配置（削除対象）の一覧
 │   ├── required_files.php                   # 配置せずここから直接読むファイルの検証用一覧
+│   ├── schema.php                           # 列・索引・表の追加（インストールとアップデートで共用）
 │   ├── data/class/                          # ← EC-CUBE 本体へはコピーせず、ここから直接読む
 │   │   ├── helper/SC_Helper_EcAuthLogin2.php           # EcAuth API クライアント + 共通処理
+│   │   ├── helper/SC_Helper_EcAuthLogin2_FrontClient.php # お客様用 Client ID の判定
+│   │   ├── helper/SC_Helper_EcAuthLogin2_CustomerPasskey.php # 会員のログイン・本人確認・登録・一覧・削除
+│   │   ├── helper/SC_Helper_EcAuthLogin2_RateLimit.php  # 会員向け API の回数制限
+│   │   ├── helper/SC_Helper_EcAuthLogin2_CustomerSync.php # 会員の退会・メールアドレス変更を EcAuth に伝える
 │   │   └── pages/
 │   │       ├── ecauth/                                  # フロント側ページクラス
 │   │       │   ├── LC_Page_EcAuthLogin2_Authorize.php       # B2C 認可リダイレクト
 │   │       │   ├── LC_Page_EcAuthLogin2_Callback.php        # B2B/B2C 共通コールバック
+│   │       │   ├── LC_Page_EcAuthLogin2_CustomerPasskey.php # マイページのパスキー画面
+│   │       │   ├── LC_Page_EcAuthLogin2_CustomerPasskeyApi.php # 会員向けのパスキー API
 │   │       │   └── LC_Page_EcAuthLogin2_PasskeyApi.php      # パスキー認証 API 中継
 │   │       └── admin/ecauth/                            # 管理画面ページクラス
 │   │           ├── LC_Page_Admin_EcAuthLogin2_Config.php    # 設定画面
@@ -131,16 +142,22 @@ ec-cube2-ecauth/
 │   │   ├── ecauth/                                     # 公開 URL（/ecauth/*.php）
 │   │   │   ├── authorize.php
 │   │   │   ├── callback.php
+│   │   │   ├── customer/                               # 会員向けのパスキー API
+│   │   │   │   └── {login,reauth,register}-{options,verify}.php, verify-password.php
 │   │   │   └── passkey/
 │   │   │       ├── authenticate-options.php
 │   │   │       └── authenticate-verify.php
+│   │   ├── mypage/ecauth_passkey.php                   # マイページのパスキー画面（/mypage/ecauth_passkey.php）
 │   │   └── admin/ecauth/                               # 管理画面 URL（/admin/ecauth/*.php）
 │   │       ├── passkey.php
 │   │       └── api/{verify-password,register-options,register-verify}.php
+│   ├── html/plugin/ecauth-auth.umd.js                  # 同梱した auth-js（/plugin/EcAuthLogin2/ に配置）
 │   ├── templates/
-│   │   └── admin/plg_EcAuthLogin2_admin_*.tpl          # 管理画面テンプレート
+│   │   ├── admin/plg_EcAuthLogin2_admin_*.tpl          # 管理画面テンプレート
+│   │   └── front/plg_EcAuthLogin2_*.tpl                # 店舗の画面のテンプレート
 │   └── tools/install-plugin.php                        # ★ 開発環境専用 CLI インストーラ
 ├── tools/build-archive.sh                              # tar.gz アーカイブビルド
+├── tools/{auth-js.json,verify-auth-js.sh}              # 同梱した auth-js の版の記録と、npm 公開版との照合
 ├── docker-entrypoint.sh                                # ★ 開発環境専用エントリポイント
 ├── Dockerfile                                          # plugin/EcAuthLogin2/ を data/downloads/ に配置するのみ
 ├── docker-compose.yml
@@ -156,6 +173,7 @@ ec-cube2-ecauth/
 | プラグイン内パス | 配置先 | 理由 |
 |---|---|---|
 | `html/ecauth/*.php` | `html/ecauth/` | フロントの公開 URL |
+| `html/mypage/ecauth_passkey.php` | `html/mypage/` | マイページのパスキー画面の URL |
 | `html/admin/ecauth/*.php` | `html/<ADMIN_DIR>/ecauth/` | 管理画面の URL。後述のとおり `ADMIN_DIR` 配下である必要がある |
 | `logo.png` | `html/plugin/EcAuthLogin2/` | プラグイン管理画面のロゴ（本体仕様の配置先） |
 
@@ -194,14 +212,25 @@ EC-CUBE 2 の管理画面認証は `data/require_base.php` から呼ばれる
 
 ## DB スキーマ拡張
 
-`install()` の実行時に以下のカラムが追加される。
+インストール時とアップデート時に、`schema.php` が以下のカラムと表を追加する。何度実行しても同じ形になる。
 
 | テーブル | カラム | 制約 | 用途 |
 |---|---|---|---|
 | `dtb_member` | `ecauth_subject VARCHAR(255)` | UNIQUE INDEX | B2B パスキーの subject を管理者と紐付け |
-| `dtb_customer` | `ecauth_subject VARCHAR(255)` | INDEX | B2C ソーシャルログインの subject を顧客と紐付け |
+| `dtb_customer` | `ecauth_subject VARCHAR(255)` | UNIQUE INDEX | お客様用の subject を会員と紐付け |
+| `dtb_customer` | `ecauth_verified_email_hash VARCHAR(64)` | − | 会員が確認を済ませたメールアドレスのハッシュ |
 
-`uninstall()` ではカラムを保持する（データ保護のため）。
+| 表 | 用途 |
+|---|---|
+| `plg_ecauth_customer_sync` | 会員のメールアドレス変更・退会を EcAuth へ送る予定 |
+| `plg_ecauth_rate_limit` | 会員向け API の回数制限 |
+
+`ecauth_verified_email_hash` と 2 つの表は、会員向けのパスキー機能が使う。
+
+1.1.1 以前は `dtb_customer.ecauth_subject` の索引が一意ではなかった。アップデート時に重複があれば退会済みの会員の値を消し、
+それでも有効な会員どうしの重複が残るときは一意にせず、`error_log` に記録して続行する。
+
+`uninstall()` ではカラムと表を保持する（データ保護のため）。
 
 ## 管理画面のパスワード認証を無効化する
 
@@ -272,8 +301,12 @@ EC-CUBE 4 系プラグイン（`EcAuthLogin43`）では同じ役割を環境変�
 
 | キー | 必須 | 用途 |
 |---|---|---|
-| `client_id` | ◯ | EcAuth で発行された Client ID |
-| `client_secret` | ◯ | EcAuth で発行された Client Secret |
+| `client_id` | ◯ | 管理者用の Client ID |
+| `client_secret` | ◯ | 管理者用の Client Secret |
+| `front_client_id` | △ | お客様用の Client ID。会員向けの機能を使うときだけ設定する |
+| `front_client_secret` | △ | お客様用の Client Secret |
+| `front_subject_client_id` | − | 会員の `ecauth_subject` を発行したお客様用 Client ID。`front_client_id` を空にしても残し、同じ値に戻したときに紐付けを使う |
+| `front_client_verified` | − | お客様用が管理者用と同じショップのものだと確かめられたら `1`。確かめられないまま保存したときは空で、次の保存で確かめ直す |
 | `ecauth_base_url` | △ | 未入力時は client_id から ClientResolveService 経由で自動解決 |
 | `rp_id` | △ | 未入力時はリクエストホスト名 |
 | `provider_name` | △ | B2C ソーシャルログイン時のフェデレーション先（federate-oauth2 等） |
@@ -283,6 +316,56 @@ EC-CUBE 4 系プラグイン（`EcAuthLogin43`）では同じ役割を環境変�
 見せる段階にないため。動作確認が必要な場合は `free_field1` の JSON を直接編集する。
 `prefilterTransform` は Smarty のテンプレートコンパイル時にしか走らないので、変更後は
 コンパイル済みテンプレート（`data/Smarty/templates_c/`）の削除が必要。
+
+## 会員のパスキー
+
+お客様用の Client ID / Client Secret を設定すると、次が使えるようになる。設定を空にするかプラグインを無効にすると、
+画面からボタンが消え、API も 403 を返す。
+
+- マイページと購入手続きのログイン画面に「パスキーでログイン」が出る（PC / スマートフォン）
+- マイページに「パスキー」が増え、追加・一覧・削除ができる。追加の前に、パスワードか登録済みのパスキーで本人確認をする
+
+ログインできるのは、退会していない本会員だけ。フィーチャーフォン用の画面は対象外。
+
+### 退会とメールアドレスの変更
+
+会員の退会（管理画面での削除を含む）と、パスキーを使っている会員のメールアドレスの変更は、EcAuth に自動で伝わる。
+退会すると、EcAuth にあるその会員のデータとパスキーは消える。
+
+- 変更は `plg_ecauth_customer_sync` に記録し、応答を返した後に送る。送れなかったものは、間隔を空けて
+  （1 分から最長 1 日）、店舗か管理画面が開かれたときに送り直す
+- PHP-FPM 以外では、送り終わるまでブラウザの読み込み中の表示が続くことがある。1 件の通信は 5 秒で打ち切る
+- お客様用の Client を空にしている間の変更は、同じ Client ID に戻したときに送る
+- プラグインを無効にしている間の退会や SQL で直接行った退会（`del_flg = 1`）も、有効な間に見つけて送る。
+  ただし、次の 2 つは伝わらない
+  - その間の**メールアドレスの変更**
+  - お客様用の Client を別のものに切り替えて、パスキーとの紐付けが外れた会員の、その間の退会。元の Client に戻しても、
+    会員がマイページのパスキーの画面を開くまで紐付けは戻らない
+
+送れていないものは `SELECT * FROM plg_ecauth_customer_sync` で、失敗の記録は `data/logs/site.log` で確認できる。
+
+### 回数の制限
+
+EcAuth からは全員が店舗のサーバーの IP に見えるため、会員や IP ごとの制限はプラグインが `plg_ecauth_rate_limit` で行う。
+超えると 429 を返す。
+
+| 操作 | 数える単位 | 上限 |
+|---|---|---|
+| ログインの開始 | IP（`REMOTE_ADDR`） | 1 分に 10 回 |
+| パスキーによる本人確認の開始 | 会員 | 1 分に 10 回 |
+| 登録の開始 | 会員 | 1 分に 10 回 |
+| パスワードによる本人確認 | 会員 | 30 分に 10 回 |
+
+> リバースプロキシや CDN の後ろでは、`REMOTE_ADDR` が全員同じになり、店舗全体で 1 分に 10 回になる。
+> Apache の `mod_remoteip` などで、`REMOTE_ADDR` に接続元の IP が入るように設定する。
+
+### ボタンや項目が出ないとき
+
+- `https://` で開いているか、パスキーに対応したブラウザかを確かめる
+- ログイン画面のテンプレートを作り替えている場合、フォームの ID（`login_mypage` / `member_form`）と
+  `login_email` の入力欄が残っているかを確かめる。どちらも無いと、ボタンは画面の最後に出る
+- マイページのナビを作り替えている場合、`ul.mynavi_list`（PC）か `#mypage_nav`（スマートフォン）が無いと
+  「パスキー」の項目は出ない。`/mypage/ecauth_passkey.php` へのリンクをテンプレートに足す
 
 ## アーキテクチャ
 

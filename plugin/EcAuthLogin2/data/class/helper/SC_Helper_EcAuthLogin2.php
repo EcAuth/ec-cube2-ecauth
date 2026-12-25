@@ -16,6 +16,7 @@
  * - dtb_plugin.free_field1 に保存された設定の取得・保存
  * - B2C ソーシャルログイン用の認可 URL 生成・トークン交換・UserInfo 取得・JIT プロビジョニング
  * - B2B パスキー認証用の EcAuth API 呼び出し（authenticate-options/verify, register-options/verify, list/delete, token 交換）
+ * - B2C パスキー（会員）用の EcAuth API 呼び出し。お客様用の Client を使う
  * - ClientResolveService 相当の Discovery 解決
  *
  * @package EcAuthLogin2
@@ -25,6 +26,9 @@
 // ユニットテストでは composer の classmap 経由で既にロード済みなので class_exists で分岐する。
 if (!class_exists('SC_Helper_EcAuthLogin2_BaseUrl')) {
     require_once __DIR__ . '/SC_Helper_EcAuthLogin2_BaseUrl.php';
+}
+if (!class_exists('SC_Helper_EcAuthLogin2_FrontClient')) {
+    require_once __DIR__ . '/SC_Helper_EcAuthLogin2_FrontClient.php';
 }
 if (!class_exists('SC_Helper_EcAuthLogin2_IdToken')) {
     require_once __DIR__ . '/SC_Helper_EcAuthLogin2_IdToken.php';
@@ -37,6 +41,17 @@ class SC_Helper_EcAuthLogin2
 {
     /** @var string プラグインコード */
     public const PLUGIN_CODE = 'EcAuthLogin2';
+
+    /**
+     * Client の用途: 管理画面のパスキー（B2B）
+     *
+     * 管理者用とお客様用は別の Client なので、トークン交換と ID トークンの検証では
+     * 同じ用途を渡す。
+     */
+    public const CLIENT_ADMIN = 'admin';
+
+    /** Client の用途: 会員のパスキー（B2C） */
+    public const CLIENT_FRONT = 'front';
 
     /** @var int PKCE code_verifier の長さ */
     public const CODE_VERIFIER_LENGTH = 64;
@@ -68,6 +83,27 @@ class SC_Helper_EcAuthLogin2
      */
     public const EXTERNAL_ID_PREFIX = 'member:';
 
+    /** @var int 接続を打ち切る秒数 */
+    private $connectTimeout = 30;
+
+    /** @var int 通信全体を打ち切る秒数 */
+    private $requestTimeout = 30;
+
+    /** @var array|null fixConfig() で読んだ設定 */
+    private $fixedConfig;
+
+    /**
+     * EcAuth との通信を打ち切る時間を変える
+     *
+     * @param int $connect 接続までの秒数
+     * @param int $request 通信全体の秒数
+     */
+    public function setTimeouts($connect, $request)
+    {
+        $this->connectTimeout = $connect;
+        $this->requestTimeout = $request;
+    }
+
     /**
      * プラグイン設定を取得
      *
@@ -75,9 +111,40 @@ class SC_Helper_EcAuthLogin2
      */
     public function getConfig()
     {
+        if ($this->fixedConfig !== null) {
+            return $this->fixedConfig;
+        }
         $objQuery = SC_Query_Ex::getSingletonInstance();
         $plugin = $objQuery->getRow('*', 'dtb_plugin', 'plugin_code = ?', array(self::PLUGIN_CODE));
 
+        return $this->decodeConfig($plugin);
+    }
+
+    /**
+     * 今の設定を読み、このインスタンスでは次に呼ぶまでその値を使う。
+     *
+     * 確かめた Client と、API を呼ぶ Client が、間の設定変更で食い違わないようにする。
+     *
+     * @param SC_Query $objQuery force_run を立てたもの。読めなくても処理を止めない
+     * @return bool 読めなければ false。前に読んだ値のままなので、使わずに中止する
+     */
+    public function fixConfig($objQuery)
+    {
+        $rows = $objQuery->getAll('SELECT free_field1 FROM dtb_plugin WHERE plugin_code = ?', array(self::PLUGIN_CODE));
+        if (!is_array($rows)) {
+            return false;
+        }
+        $this->fixedConfig = $this->decodeConfig($rows === array() ? array() : $rows[0]);
+
+        return true;
+    }
+
+    /**
+     * @param array|null $plugin dtb_plugin の行
+     * @return array
+     */
+    private function decodeConfig($plugin)
+    {
         if (empty($plugin['free_field1'])) {
             return array();
         }
@@ -278,6 +345,15 @@ class SC_Helper_EcAuthLogin2
         if (!empty($customer)) {
             return $customer;
         }
+
+        // ecauth_subject は一意なので、退会した会員に残っていると登録し直せない。
+        $objQuery->update(
+            'dtb_customer',
+            array(),
+            'ecauth_subject = ? AND del_flg = 1',
+            array($ecauthSubject),
+            array('ecauth_subject' => 'NULL')
+        );
 
         $customerId = $objQuery->nextVal('dtb_customer_customer_id');
 
@@ -516,14 +592,14 @@ class SC_Helper_EcAuthLogin2
     }
 
     /**
-     * 認可コードをトークンに交換（B2B: client_secret 認証 + PKCE）
+     * パスキー認証で得た認可コードをトークンに交換（client_secret 認証 + PKCE）
      *
+     * @param string $purpose CLIENT_ADMIN / CLIENT_FRONT
      * @param string|null $codeVerifier PKCE (RFC 7636) の code_verifier。
-     *                                  authenticateVerify() で code_challenge を
-     *                                  送った場合は必須
+     *                                  認証の検証で code_challenge を送った場合は必須
      * @return array
      */
-    public function exchangeTokenForB2B($code, $redirectUri, $codeVerifier = null)
+    public function exchangePasskeyToken($purpose, $code, $redirectUri, $codeVerifier = null)
     {
         $endpoint = $this->buildEcAuthUrl('/v1/token');
 
@@ -531,8 +607,8 @@ class SC_Helper_EcAuthLogin2
             'grant_type' => 'authorization_code',
             'code' => $code,
             'redirect_uri' => $redirectUri,
-            'client_id' => $this->getClientId(),
-            'client_secret' => $this->getClientSecret(),
+            'client_id' => $this->getClientId($purpose),
+            'client_secret' => $this->getClientSecret($purpose),
         );
         if ($codeVerifier !== null) {
             $params['code_verifier'] = $codeVerifier;
@@ -592,9 +668,14 @@ class SC_Helper_EcAuthLogin2
             'client_id' => $clientId,
         ));
 
-        $response = $this->httpGet($url, array());
+        $statusCode = 0;
+        $response = $this->httpRequest('GET', $url, array('Accept: application/json'), null, $statusCode);
         if ($response === false) {
             return array('success' => false, 'status' => 500, 'error' => 'request_failed');
+        }
+        // 一時的な障害や回数の制限を「存在しない Client ID」と扱わない
+        if ($statusCode >= 400 && $statusCode !== 404) {
+            return array('success' => false, 'status' => $statusCode, 'error' => 'request_failed');
         }
 
         $decoded = json_decode($response, true);
@@ -752,9 +833,8 @@ class SC_Helper_EcAuthLogin2
      * register/options が必ず 400 になる（EcAuth/ec-cube2-ecauth#18）。
      * クリアすれば次回登録時に新しい UUID が発番され、正常に登録できる。
      *
-     * 対象は dtb_member（B2B パスキー）のみ。dtb_customer.ecauth_subject は
-     * B2C の sub で、値を発番するのはプラグインではなく EcAuth 側であり、
-     * テナントが変われば別の sub が降ってきて衝突しないため触らない。
+     * 対象は dtb_member（B2B パスキー）のみ。会員はお客様用の Client に紐づくので、
+     * そちらを変えたときに clearCustomerEcauthSubjects() で外す。
      *
      * @param SC_Query_Ex|null $objQuery 省略時はシングルトンを使う（テスト用の注入口）
      * @return int クリアした件数
@@ -778,6 +858,34 @@ class SC_Helper_EcAuthLogin2
             array(),
             array('ecauth_subject' => 'NULL')
         );
+
+        return $count;
+    }
+
+    /**
+     * dtb_customer.ecauth_subject を一括クリアする。お客様用の Client を別のものに変えたときに使う。
+     *
+     * 会員は件数が多いので 1 回の UPDATE で行う。会員情報そのものは変わらないので、
+     * 管理者と違って update_date は動かさない。
+     *
+     * @param SC_Query_Ex|null $objQuery 省略時はシングルトンを使う（テスト用の注入口）
+     * @return int クリアした件数
+     */
+    public function clearCustomerEcauthSubjects($objQuery = null)
+    {
+        if ($objQuery === null) {
+            $objQuery = SC_Query_Ex::getSingletonInstance();
+        }
+        $count = (int) $objQuery->count('dtb_customer', 'ecauth_subject IS NOT NULL');
+        if ($count > 0) {
+            $objQuery->update(
+                'dtb_customer',
+                array(),
+                'ecauth_subject IS NOT NULL',
+                array(),
+                array('ecauth_subject' => 'NULL')
+            );
+        }
 
         return $count;
     }
@@ -835,10 +943,11 @@ class SC_Helper_EcAuthLogin2
      * 信頼できる」ことが前提であり、Base URL が無検証で採用される限り成立しない。
      * Base URL の許可リストと署名検証は対で機能する。
      *
+     * @param string $purpose トークンを取得した Client の用途（CLIENT_ADMIN / CLIENT_FRONT）
      * @param string $idToken
      * @return string|null 検証に成功した場合の sub、失敗時は null
      */
-    public function extractSubFromIdToken($idToken)
+    public function extractSubFromIdToken($purpose, $idToken)
     {
         $baseUrl = $this->getEcAuthBaseUrl();
         if ($baseUrl === '') {
@@ -848,10 +957,7 @@ class SC_Helper_EcAuthLogin2
             return null;
         }
 
-        $config = $this->getConfig();
-        $clientId = isset($config['client_id']) ? (string) $config['client_id'] : '';
-
-        $payload = $this->createIdTokenVerifier($baseUrl)->verify($idToken, $baseUrl, $clientId);
+        $payload = $this->createIdTokenVerifier($baseUrl)->verify($idToken, $baseUrl, $this->getClientId($purpose));
         if ($payload === null) {
             return null;
         }
@@ -981,21 +1087,190 @@ class SC_Helper_EcAuthLogin2
     }
 
     // ========================================================================
+    // B2C パスキー（会員）
+    //
+    // customer_id は EC-CUBE の会員 ID。EcAuth は文字列で受け取る。
+    // ========================================================================
+
+    /**
+     * 会員のパスキーの登録オプションを取得する
+     *
+     * @param string $rpId
+     * @param int|string $customerId
+     * @param string $email
+     * @param bool $emailVerified 会員が確認メールのリンクを開いて、このメールアドレスを確認済みのときだけ
+     *                            true。true にすると EcAuth が同じメールアドレスの確認済みユーザーに統合する
+     * @param string|null $displayName
+     * @return array ['status' => int, 'data' => array]
+     */
+    public function customerRegisterOptions($rpId, $customerId, $email, $emailVerified, $displayName = null)
+    {
+        $body = array(
+            'rp_id' => $rpId,
+            'customer_id' => (string) $customerId,
+            'email' => $email,
+            'email_verified' => $emailVerified,
+        );
+        if ($displayName !== null) {
+            $body['display_name'] = $displayName;
+        }
+
+        return $this->postAsFront('/v1/b2c/passkey/register/options', $body, true);
+    }
+
+    /**
+     * 会員のパスキーの登録を完了する。成功時の data.subject を dtb_customer.ecauth_subject に保存する
+     *
+     * @param string $sessionId
+     * @param array $response WebAuthn attestation response
+     * @param string|null $deviceName
+     * @return array ['status' => int, 'data' => array]
+     */
+    public function customerRegisterVerify($sessionId, array $response, $deviceName = null)
+    {
+        $body = array(
+            'session_id' => $sessionId,
+            'response' => $response,
+        );
+        if ($deviceName !== null) {
+            $body['device_name'] = $deviceName;
+        }
+
+        return $this->postAsFront('/v1/b2c/passkey/register/verify', $body, true);
+    }
+
+    /**
+     * 会員のパスキー認証のオプションを取得する
+     *
+     * @param string $rpId
+     * @return array ['status' => int, 'data' => array]
+     */
+    public function customerAuthenticateOptions($rpId)
+    {
+        return $this->postAsFront('/v1/b2c/passkey/authenticate/options', array('rp_id' => $rpId), false);
+    }
+
+    /**
+     * 会員のパスキー認証を検証する
+     *
+     * @param string $sessionId
+     * @param string $redirectUri
+     * @param string $state
+     * @param array $response WebAuthn assertion response
+     * @param string $codeChallenge PKCE (RFC 7636) の code_challenge
+     * @return array ['status' => int, 'data' => array]
+     */
+    public function customerAuthenticateVerify($sessionId, $redirectUri, $state, array $response, $codeChallenge)
+    {
+        return $this->postAsFront('/v1/b2c/passkey/authenticate/verify', array(
+            'session_id' => $sessionId,
+            'redirect_uri' => $redirectUri,
+            'state' => $state,
+            'code_challenge' => $codeChallenge,
+            'code_challenge_method' => 'S256',
+            'response' => $response,
+        ), false);
+    }
+
+    /**
+     * 会員の登録済みパスキーの一覧を取得する
+     *
+     * @param int|string $customerId
+     * @return array ['status' => int, 'data' => array]
+     */
+    public function customerListPasskeys($customerId)
+    {
+        return $this->postAsFront('/v1/b2c/passkey/list', array('customer_id' => (string) $customerId), true);
+    }
+
+    /**
+     * 会員のパスキーを削除する
+     *
+     * @param int|string $customerId
+     * @param string $credentialId
+     * @return array ['status' => int, 'data' => array]
+     */
+    public function customerDeletePasskey($customerId, $credentialId)
+    {
+        return $this->postAsFront('/v1/b2c/passkey/delete', array(
+            'customer_id' => (string) $customerId,
+            'credential_id' => $credentialId,
+        ), true);
+    }
+
+    /**
+     * 会員のメールアドレスの変更を EcAuth に反映する。変更後は未確認として扱われる
+     *
+     * @param int|string $customerId
+     * @param string $email
+     * @return array ['status' => int, 'data' => array]
+     */
+    public function customerChangeEmail($customerId, $email)
+    {
+        return $this->postAsFront('/v1/b2c/users/email', array(
+            'customer_id' => (string) $customerId,
+            'email' => $email,
+        ), true);
+    }
+
+    /**
+     * 退会した会員のデータを EcAuth から消す。何度呼んでも成功する
+     *
+     * @param int|string $customerId
+     * @return array ['status' => int, 'data' => array]
+     */
+    public function customerDelete($customerId)
+    {
+        return $this->postAsFront('/v1/b2c/users/delete', array('customer_id' => (string) $customerId), true);
+    }
+
+    /**
+     * お客様用の Client で POST する
+     *
+     * @param string $path
+     * @param bool $withSecret
+     * @return array ['status' => int, 'data' => array]
+     */
+    private function postAsFront($path, array $body, $withSecret)
+    {
+        $clientId = $this->getClientId(self::CLIENT_FRONT);
+        if ($clientId === '') {
+            return array('status' => 500, 'data' => array('error' => 'front_client_not_configured'));
+        }
+
+        $body['client_id'] = $clientId;
+        if ($withSecret) {
+            $body['client_secret'] = $this->getClientSecret(self::CLIENT_FRONT);
+        }
+
+        return $this->callApi('POST', $path, $body);
+    }
+
+    // ========================================================================
     // Internal: HTTP, Crypto, Helpers
     // ========================================================================
 
-    private function getClientId()
+    private function getClientId($purpose = self::CLIENT_ADMIN)
     {
-        $config = $this->getConfig();
-
-        return isset($config['client_id']) ? (string) $config['client_id'] : '';
+        return $this->getClientSetting($purpose, 'client_id');
     }
 
-    private function getClientSecret()
+    private function getClientSecret($purpose = self::CLIENT_ADMIN)
     {
+        return $this->getClientSetting($purpose, 'client_secret');
+    }
+
+    /**
+     * @param string $purpose CLIENT_ADMIN / CLIENT_FRONT
+     * @param string $name client_id / client_secret
+     * @return string
+     */
+    private function getClientSetting($purpose, $name)
+    {
+        $key = $purpose === self::CLIENT_FRONT ? 'front_' . $name : $name;
         $config = $this->getConfig();
 
-        return isset($config['client_secret']) ? (string) $config['client_secret'] : '';
+        return isset($config[$key]) ? (string) $config[$key] : '';
     }
 
     /**
@@ -1077,7 +1352,7 @@ class SC_Helper_EcAuthLogin2
      * @param int $statusCode out
      * @return string|false
      */
-    private function httpRequest($method, $url, array $headers, $body, &$statusCode)
+    protected function httpRequest($method, $url, array $headers, $body, &$statusCode)
     {
         $ch = curl_init();
 
@@ -1087,7 +1362,8 @@ class SC_Helper_EcAuthLogin2
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_TIMEOUT => 30,
+            CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
+            CURLOPT_TIMEOUT => $this->requestTimeout,
         ));
         if ($body !== null) {
             curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
@@ -1133,6 +1409,61 @@ class SC_Helper_EcAuthLogin2
         $headers = array_merge(array('Accept: application/json'), $headers);
 
         return $this->httpRequest('GET', $url, $headers, null, $statusCode);
+    }
+
+    /**
+     * PKCE の組を作る。セッションには保存しない
+     *
+     * @return array{verifier: string, challenge: string}
+     */
+    public function createPkcePair()
+    {
+        $verifier = $this->generateCodeVerifier();
+
+        return array('verifier' => $verifier, 'challenge' => $this->generateCodeChallenge($verifier));
+    }
+
+    /**
+     * パスキーの一覧に出す端末の名前を User-Agent から決める。
+     *
+     * @param string|null $userAgent
+     * @return string
+     */
+    public static function resolveDeviceName($userAgent)
+    {
+        if ($userAgent === null || $userAgent === '') {
+            return 'Unknown device';
+        }
+
+        $browser = 'Browser';
+        if (strpos($userAgent, 'Edg/') !== false || strpos($userAgent, 'Edge/') !== false) {
+            $browser = 'Edge';
+        } elseif (strpos($userAgent, 'OPR/') !== false || strpos($userAgent, 'Opera') !== false) {
+            $browser = 'Opera';
+        } elseif (strpos($userAgent, 'Firefox/') !== false) {
+            $browser = 'Firefox';
+        } elseif (strpos($userAgent, 'Chrome/') !== false) {
+            $browser = 'Chrome';
+        } elseif (strpos($userAgent, 'Safari/') !== false) {
+            $browser = 'Safari';
+        }
+
+        $os = 'Unknown OS';
+        if (strpos($userAgent, 'iPhone') !== false) {
+            $os = 'iOS';
+        } elseif (strpos($userAgent, 'iPad') !== false) {
+            $os = 'iPadOS';
+        } elseif (strpos($userAgent, 'Android') !== false) {
+            $os = 'Android';
+        } elseif (strpos($userAgent, 'Windows') !== false) {
+            $os = 'Windows';
+        } elseif (strpos($userAgent, 'Mac OS X') !== false || strpos($userAgent, 'Macintosh') !== false) {
+            $os = 'macOS';
+        } elseif (strpos($userAgent, 'Linux') !== false) {
+            $os = 'Linux';
+        }
+
+        return $browser . ' on ' . $os;
     }
 
     private function generateCodeVerifier()
@@ -1229,7 +1560,7 @@ class SC_Helper_EcAuthLogin2
      * @param string $message
      * @param mixed $context
      */
-    private function logSafely($message, $context)
+    protected function logSafely($message, $context)
     {
         if (is_array($context)) {
             foreach (array('access_token', 'id_token', 'refresh_token', 'client_secret') as $key) {

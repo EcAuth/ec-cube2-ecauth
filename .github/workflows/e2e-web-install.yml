@@ -87,6 +87,9 @@ jobs:
           ECCUBE_ADMIN_PASSWORD: password
         run: npx playwright test tests/web-install.spec.ts --reporter=list
 
+      - name: Check database schema
+        run: tests/check-schema.sh docker compose exec -T postgres psql -U eccube_db_user -d eccube_db
+
       - name: Collect logs on failure
         if: failure()
         run: |
@@ -136,23 +139,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # アップデート元のタグを読むため
+          fetch-depth: 0
 
       - name: Build base (old) and current archives
         run: |
           set -euo pipefail
           chmod +x tools/build-archive.sh
-          # アップデート元となる「旧バージョン」は、公開済みリリースを取りに行かず
-          # 現在のソースからバージョン番号だけ下げて作る。公開物に依存すると
-          # そのリリースを取り下げただけで CI が壊れるうえ、ここで検証したいのは
-          # 「アップデート経路が機能すること」なので現行ソースで足りる。
-          cp plugin/EcAuthLogin2/plugin_info.php "$RUNNER_TEMP/plugin_info.php.orig"
-          sed -i 's/\$PLUGIN_VERSION = '\''[^'\'']*'\''/\$PLUGIN_VERSION = '\''0.0.0-base'\''/' \
-            plugin/EcAuthLogin2/plugin_info.php
-          grep -n "PLUGIN_VERSION" plugin/EcAuthLogin2/plugin_info.php
-          ./tools/build-archive.sh "$PWD/dist/EcAuthLogin2-base.tar.gz" > /dev/null
+          # アップデート元は公開済みの 1.1.1。現在のソースのバージョンだけを下げて作ると、
+          # 列・表・フックを足したときに、アップデートで揃うことを確かめられない。
+          # リリースの添付ファイルではなくタグのソースから作り、公開物の取り下げに影響されないようにする。
+          mkdir -p dist "$RUNNER_TEMP/base"
+          git archive 1.1.1 plugin/EcAuthLogin2 | tar -x -C "$RUNNER_TEMP/base"
+          tar -C "$RUNNER_TEMP/base/plugin/EcAuthLogin2" --exclude=./tools \
+            -czf dist/EcAuthLogin2-base.tar.gz -- .
 
-          # 現行バージョンに戻してからアップデート用をビルドする
-          cp "$RUNNER_TEMP/plugin_info.php.orig" plugin/EcAuthLogin2/plugin_info.php
           ./tools/build-archive.sh > /dev/null
           ls -la dist/
 
@@ -208,6 +210,9 @@ jobs:
           ECCUBE_ADMIN_PASSWORD: password
           ECCUBE_BASE_ARCHIVE: dist/EcAuthLogin2-base.tar.gz
         run: npx playwright test tests/web-update.spec.ts --reporter=list
+
+      - name: Check database schema
+        run: tests/check-schema.sh docker compose exec -T postgres psql -U eccube_db_user -d eccube_db
 
       - name: Collect logs on failure
         if: failure()

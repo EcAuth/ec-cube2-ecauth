@@ -56,6 +56,7 @@ class AdminPasswordLoginTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        defined('PLUGIN_HTML_URLPATH') || define('PLUGIN_HTML_URLPATH', '/plugin/');
         $this->savedRequest = $_REQUEST;
         $this->savedPost = $_POST;
         $this->savedGet = $_GET;
