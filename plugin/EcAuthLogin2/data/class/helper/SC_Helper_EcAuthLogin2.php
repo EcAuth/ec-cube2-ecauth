@@ -89,6 +89,9 @@ class SC_Helper_EcAuthLogin2
     /** @var int 通信全体を打ち切る秒数 */
     private $requestTimeout = 30;
 
+    /** @var array|null fixConfig() で読んだ設定 */
+    private $fixedConfig;
+
     /**
      * EcAuth との通信を打ち切る時間を変える
      *
@@ -108,9 +111,40 @@ class SC_Helper_EcAuthLogin2
      */
     public function getConfig()
     {
+        if ($this->fixedConfig !== null) {
+            return $this->fixedConfig;
+        }
         $objQuery = SC_Query_Ex::getSingletonInstance();
         $plugin = $objQuery->getRow('*', 'dtb_plugin', 'plugin_code = ?', array(self::PLUGIN_CODE));
 
+        return $this->decodeConfig($plugin);
+    }
+
+    /**
+     * 今の設定を読み、このインスタンスでは次に呼ぶまでその値を使う。
+     *
+     * 確かめた Client と、API を呼ぶ Client が、間の設定変更で食い違わないようにする。
+     *
+     * @param SC_Query $objQuery force_run を立てたもの。読めなくても処理を止めない
+     * @return bool 読めなければ false。前に読んだ値のままなので、使わずに中止する
+     */
+    public function fixConfig($objQuery)
+    {
+        $rows = $objQuery->getAll('SELECT free_field1 FROM dtb_plugin WHERE plugin_code = ?', array(self::PLUGIN_CODE));
+        if (!is_array($rows)) {
+            return false;
+        }
+        $this->fixedConfig = $this->decodeConfig($rows === array() ? array() : $rows[0]);
+
+        return true;
+    }
+
+    /**
+     * @param array|null $plugin dtb_plugin の行
+     * @return array
+     */
+    private function decodeConfig($plugin)
+    {
         if (empty($plugin['free_field1'])) {
             return array();
         }

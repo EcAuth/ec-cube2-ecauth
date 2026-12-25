@@ -15,6 +15,9 @@ class SqliteQuery
     /** @var callable|null 会員の行をロックするときに呼ぶ。その間に起きた変更を再現する */
     public $onLock;
 
+    /** @var callable|null プラグインの設定を読んだ直後に呼ぶ。その後に起きた変更を再現する */
+    public $onConfigRead;
+
     /** @var string|null この文字列を含む SQL を失敗させる */
     public $broken;
 
@@ -25,6 +28,7 @@ class SqliteQuery
     {
         $this->pdo = new PDO('sqlite::memory:');
         $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $this->pdo->exec('CREATE TABLE dtb_plugin (plugin_code TEXT, free_field1 TEXT)');
         $this->pdo->exec('CREATE TABLE dtb_customer (customer_id INT, email TEXT, del_flg INT DEFAULT 0, ecauth_subject TEXT)');
         $this->pdo->exec(
             'CREATE TABLE plg_ecauth_customer_sync (sync_id TEXT, front_client_id TEXT, customer_id INT, action TEXT,'
@@ -42,7 +46,12 @@ class SqliteQuery
         }
         $statement = $this->run($sql, $values);
 
-        return $statement === null ? null : $statement->fetchAll(PDO::FETCH_ASSOC);
+        $rows = $statement === null ? null : $statement->fetchAll(PDO::FETCH_ASSOC);
+        if ($this->onConfigRead !== null && strpos($sql, 'dtb_plugin') !== false) {
+            call_user_func($this->onConfigRead);
+        }
+
+        return $rows;
     }
 
     public function insert($table, array $row)

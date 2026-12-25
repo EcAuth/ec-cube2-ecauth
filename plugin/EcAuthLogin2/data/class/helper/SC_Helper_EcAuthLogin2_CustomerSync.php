@@ -138,6 +138,12 @@ class SC_Helper_EcAuthLogin2_CustomerSync
             if ($this->objQuery->inTransaction()) {
                 return;
             }
+            // 記録する間に設定が変わっても、読み取った会員を別の Client のものとして記録しない。
+            if (!$this->objHelper->fixConfig($this->objQuery)) {
+                $this->log('Could not read the plugin configuration');
+
+                return;
+            }
             // 記録は応答を返す前に済ませる
             $this->recordChanges();
             $this->recordMissedWithdrawals();
@@ -452,7 +458,8 @@ class SC_Helper_EcAuthLogin2_CustomerSync
         }
         // お客様用の Client を変えると会員の紐付けが変わる。ロックを待つ間に変わっていたら、前の
         // Client に新しい情報を送らない。行は、元の Client に戻したときのために残す。
-        if ($this->getFrontClientId() !== $clientId) {
+        // ここで読んだ設定のまま送る。
+        if (!$this->objHelper->fixConfig($this->objQuery) || $this->getFrontClientId() !== $clientId) {
             return false;
         }
 
@@ -460,7 +467,8 @@ class SC_Helper_EcAuthLogin2_CustomerSync
             $result = $row['action'] === self::ACTION_DELETE
                 ? $this->objHelper->customerDelete($row['customer_id'])
                 : $this->objHelper->customerChangeEmail($row['customer_id'], (string) $customer['email']);
-            if ($result['status'] !== 200) {
+            // 応答の途中で切れると、200 でも error が入る
+            if ($result['status'] !== 200 || isset($result['data']['error'])) {
                 $this->log(
                     'Failed to send a customer change. Will retry: customer_id=' . $row['customer_id']
                     . ' action=' . $row['action'] . ' status=' . $result['status']

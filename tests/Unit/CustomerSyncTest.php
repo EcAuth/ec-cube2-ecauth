@@ -27,9 +27,15 @@ class CustomerSyncTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->helper = new PasskeyHelper();
-        $this->helper->config['front_subject_client_id'] = 'front-id';
+        $this->helper = new class extends PasskeyHelper {
+            public function getConfig()
+            {
+                return \SC_Helper_EcAuthLogin2::getConfig();
+            }
+        };
         $this->query = new SqliteQuery();
+        $this->query->insert('dtb_plugin', array('plugin_code' => 'EcAuthLogin2'));
+        $this->configure(array('front_subject_client_id' => 'front-id'));
         $this->query->insert('dtb_customer', array('customer_id' => 1, 'email' => 'a@example.com', 'ecauth_subject' => 'sub-1'));
         $this->query->insert('dtb_customer', array('customer_id' => 2, 'email' => 'b@example.com'));
         $this->sync = $this->createSync();
@@ -109,7 +115,7 @@ class CustomerSyncTest extends TestCase
     public function testMissedWithdrawalOfAnotherClientIsNotSent()
     {
         $this->updateCustomer(1, array('del_flg' => 1));
-        $this->helper->config['front_subject_client_id'] = 'old-id';
+        $this->configure(array('front_subject_client_id' => 'old-id'));
         $this->sync->finish();
 
         self::assertSame(array(), $this->pending());
@@ -150,7 +156,7 @@ class CustomerSyncTest extends TestCase
     {
         $this->record(1, Sync::ACTION_EMAIL);
         $this->query->onLock = function () {
-            $this->helper->config['front_client_id'] = 'other-id';
+            $this->configure(array('front_client_id' => 'other-id'));
         };
         $this->sync->finish();
 
@@ -158,24 +164,60 @@ class CustomerSyncTest extends TestCase
         self::assertCount(1, $this->pending());
     }
 
+    public function testClientChangedAfterCheckIsNotUsed()
+    {
+        $this->record(1, Sync::ACTION_EMAIL);
+        $this->query->onLock = function () {
+            $this->query->onConfigRead = function () {
+                $this->configure(array('front_client_id' => 'other-id', 'front_client_secret' => 'other-secret'));
+            };
+        };
+        $this->sync->finish();
+
+        $body = $this->helper->lastBody(self::EMAIL_API);
+        self::assertSame(array('front-id', 'front-secret'), array($body['client_id'], $body['client_secret']));
+    }
+
+    public function testMissedWithdrawalIsRecordedForTheClientItWasFoundFor()
+    {
+        $this->updateCustomer(1, array('del_flg' => 1));
+        $this->query->onConfigRead = function () {
+            $this->configure(array('front_client_id' => 'other-id', 'front_subject_client_id' => 'other-id'));
+        };
+        $this->sync->finish();
+
+        self::assertSame(array('front-id'), array_column($this->pending(), 'front_client_id'));
+        self::assertSame(array(), $this->helper->requests);
+    }
+
+    public function testInterruptedResponseIsNotSuccess()
+    {
+        $this->updateCustomer(1, array('del_flg' => 1));
+        $this->helper->responses[self::DELETE_API] = array(200, array('error' => 'request_failed'));
+        $this->sync->finish();
+
+        self::assertCount(1, $this->pending());
+        self::assertSame('sub-1', $this->customer(1)['ecauth_subject']);
+    }
+
     public function testChangesAreKeptWhileFrontClientIsEmpty()
     {
-        $this->helper->config['front_client_id'] = '';
+        $this->configure(array('front_client_id' => ''));
         $this->sync->watch(1);
         $this->updateCustomer(1, array('email' => 'new@example.com'));
         $this->sync->finish();
         self::assertSame(array(), $this->helper->requests);
         self::assertSame(array('front-id'), array_column($this->pending(), 'front_client_id'));
 
-        $this->helper->config['front_client_id'] = 'front-id';
+        $this->configure(array('front_client_id' => 'front-id'));
         $this->sync->finish();
         self::assertSame(array(), $this->pending());
     }
 
     public function testNothingIsRecordedInShopThatNeverConfigured()
     {
-        $this->helper->config['front_client_id'] = '';
-        unset($this->helper->config['front_subject_client_id']);
+        $this->configure(array('front_client_id' => ''));
+        $this->configure(array('front_subject_client_id' => null));
         $this->sync->watch(1);
         $this->updateCustomer(1, array('del_flg' => 1));
         $this->sync->finish();
@@ -214,6 +256,7 @@ class CustomerSyncTest extends TestCase
     public function brokenSql()
     {
         return array(
+            '設定を読めない' => array('SELECT free_field1'),
             '会員を読めない' => array('SELECT email'),
             '紐付けを外せない' => array('UPDATE dtb_customer'),
             '記録を消せない' => array('DELETE FROM plg_ecauth_customer_sync'),
@@ -302,6 +345,12 @@ class CustomerSyncTest extends TestCase
             {
             }
         };
+    }
+
+    private function configure(array $values)
+    {
+        $this->helper->config = array_merge($this->helper->config, $values);
+        $this->query->update('dtb_plugin', array('free_field1' => json_encode($this->helper->config)), 'plugin_code = ?', array('EcAuthLogin2'));
     }
 
     private function record($customerId, $action)
