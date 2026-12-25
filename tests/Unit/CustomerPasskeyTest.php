@@ -242,17 +242,28 @@ class CustomerPasskeyTest extends TestCase
         self::assertNull($this->query->customers[1]['ecauth_subject']);
     }
 
-    public function testPasskeyIsDeletedWhenSubjectCannotBeSaved()
+    /**
+     * @dataProvider writesOfLink
+     */
+    public function testPasskeyIsDeletedWhenSubjectCannotBeSaved($where)
     {
         $this->helper->responses['/v1/b2c/passkey/register/options'] = $this->registerOptions('sub-1');
         $this->query->customers[0]['ecauth_subject'] = null;
         $customer = $this->query->customers[1];
         $this->passkey->grantCreation($customer);
         $this->passkey->beginRegistration($customer, 'shop.example');
-        $this->query->broken = true;
+        $this->query->brokenWhere = $where;
 
         self::assertSame(409, $this->passkey->verifyRegistration($customer, array(), 'PC')['status']);
         self::assertSame('cred-1', $this->helper->lastBody('/v1/b2c/passkey/delete')['credential_id']);
+    }
+
+    public function writesOfLink()
+    {
+        return array(
+            '退会した会員から外す' => array('ecauth_subject = ? AND del_flg = 1'),
+            '会員に保存する' => array('customer_id = ?'),
+        );
     }
 
     public function testSubjectOfWithdrawnCustomerIsTakenOver()

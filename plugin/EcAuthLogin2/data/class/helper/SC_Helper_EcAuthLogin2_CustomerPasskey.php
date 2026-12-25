@@ -471,21 +471,22 @@ class SC_Helper_EcAuthLogin2_CustomerPasskey
         // getSingletonInstance() は複製を返すので、force_run は他の処理には影響しない。
         $objQuery = $this->query();
         $objQuery->force_run = true;
-        $objQuery->update(
+        $released = $objQuery->update(
             'dtb_customer',
             array(),
             'ecauth_subject = ? AND del_flg = 1',
             array($subject),
             array('ecauth_subject' => 'NULL')
         );
-        $affected = $objQuery->update(
+        $linked = $objQuery->update(
             'dtb_customer',
             array('ecauth_subject' => $subject),
             'customer_id = ?',
             array($customer['customer_id'])
         );
-        // 失敗すると、件数ではなくオブジェクトが返る
-        if (!is_int($affected)) {
+        // 失敗すると、件数ではなくオブジェクトが返る。索引を一意にできていない店舗では、退会した側を
+        // 外せないまま紐付くと、ログインのときに 1 件に決まらなくなるので、両方を確かめる。
+        if (!is_int($released) || !is_int($linked)) {
             $this->log('Could not save ecauth_subject: customer_id=' . $customer['customer_id']);
 
             return false;

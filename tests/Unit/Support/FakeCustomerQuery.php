@@ -15,8 +15,8 @@ class FakeCustomerQuery
     /** @var bool */
     public $force_run = false;
 
-    /** @var bool 書き込みを失敗させる */
-    public $broken = false;
+    /** @var string|null この条件の書き込みを失敗させる */
+    public $brokenWhere;
 
     public function __construct(array $customers)
     {
@@ -46,7 +46,7 @@ class FakeCustomerQuery
 
     public function update($table, array $set, $where, array $values, array $raw = array())
     {
-        if ($this->broken) {
+        if ($where === $this->brokenWhere) {
             // 本体は force_run でなければここで処理を終わらせ、force_run ならステートメントを返す
             Assert::assertTrue($this->force_run);
 
