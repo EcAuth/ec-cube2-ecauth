@@ -89,6 +89,7 @@
     <form name="form1" id="form1" method="post" action="">
         <input type="hidden" name="<!--{$smarty.const.TRANSACTION_ID_NAME}-->" value="<!--{$transactionid}-->" />
         <input type="hidden" name="mode" value="save" />
+        <input type="hidden" name="shown_front_subject_client_id" value="<!--{$saved_front_subject_client_id|h}-->" />
 
         <table class="list">
             <tr>

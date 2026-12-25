@@ -256,6 +256,12 @@ OPcache に旧版のクラスが残り（`opcache.revalidate_freq` の既定は 
 新しいテンプレートをコンパイルすることがある。コンパイル時に置換すると、旧版が知らない
 プレースホルダが `templates_c` に残り続け、画面が壊れたままになる。
 
+**店舗の画面は `prefilterTransform` を使わず、`outputfilterTransform` だけで差し込む**
+（`insertCustomerPasskey()`）。上と同じ理由で、旧版がコンパイルすると目印そのものが入らないため。
+対象の画面は `$filename` ではなく `$objPage->tpl_mainpage` で見分ける。ログインのボタンは `</body>` の前に出し、
+JavaScript でフォームの中へ移す。2.17 系のスマートフォン用は jQuery Mobile がボタンを装飾するので
+`data-role="none"` を付ける。
+
 ### ページオブジェクトに動的プロパティを足さない
 
 `SC_Display::prepare()` → `SC_View::assignobj()` はページオブジェクトの public プロパティを
@@ -355,6 +361,18 @@ UPDATE dtb_member SET ecauth_subject = NULL, update_date = CURRENT_TIMESTAMP WHE
 管理画面側で同じ問題が起きないのは、`LC_Page_Admin::init()` が `parent::init()` を呼ばず
 完全に上書きしているため。フロント側の `LC_Page_*` を新設するときだけ気にすればよい。
 
+### 画面を出すページは、本体のページの配置を借りる
+
+マイページのパスキー画面（`LC_Page_EcAuthLogin2_CustomerPasskey`）は `dtb_pagelayout` に行を足さず、
+`skip_load_page_layout` を立ててから `sfGetPageLayout()` で「MYページ」の配置を読む。行を足すとテンプレートを
+本体のディレクトリに置く必要があり、店舗が変えた配置とも別になるため。
+
+### 会員のログインに SC_Customer::setLogin() を使わない
+
+メールアドレスで会員を引き、携帯メールアドレスにも一致するので、別の会員でログインし得る。`ecauth_subject` で
+1 件に決まった会員の行を `customer_data` に入れて `startSession()` を呼び、その後でセッション ID を作り直す。
+顧客用の API では `SC_Helper_Session::isValidToken()` も使わない。一致しないと画面のトークンごと消すため。
+
 ### EcAuth API の日時は ISO 8601 (UTC)
 
 `created_at` / `last_used_at` は `2026-08-07T09:53:16+00:00` 形式で返る。表示するときは
@@ -376,6 +394,9 @@ Client ID の形は管理者用が `ec-{組織コード}-{32 桁}`、お客様�
 逆の欄に入れると管理者全員の紐付けを消しかねないので、設定画面は**保存前に**止める。
 組織コード自体が `-front` で終わることがあり、形だけでは決まらない。判定は
 `SC_Helper_EcAuthLogin2_FrontClient` に置き、EC-CUBE 4 系プラグインの `FrontClientPolicy` と規則を揃える。
+
+会員のパスキーの規則（`SC_Helper_EcAuthLogin2_CustomerPasskey`）と回数の上限（`SC_Helper_EcAuthLogin2_RateLimit`）も、
+4 系の `CustomerPasskeyService` とレート制限の設定に揃える。片方だけを変えない。
 
 ## コーディング規約
 

@@ -425,7 +425,21 @@ class LC_Page_Admin_EcAuthLogin2_Config extends LC_Page_Admin_Ex
             }
 
             // front_subject_client_id は残す。同じ Client ID に戻したときに会員の紐付けを使うため。
-            return array('front_client_id' => '', 'front_client_secret' => '');
+            return array('front_client_id' => '', 'front_client_secret' => '', 'front_client_verified' => '');
+        }
+
+        // 会員の紐付けを解除する保存は、画面で確認ダイアログを出している。別の画面で先に変わって
+        // いると、そのダイアログが出ないまま解除してしまうので、確かめ直してもらう。
+        $previous = $this->getSavedValue($savedConfig, 'front_subject_client_id');
+        if (SC_Helper_EcAuthLogin2::hasClientIdChanged($previous, $frontClientId)
+            && (!isset($_POST['shown_front_subject_client_id'])
+                || $_POST['shown_front_subject_client_id'] !== $previous)
+        ) {
+            $this->arrErr = array(
+                'front_client_id' => '※ この画面を開いた後に、お客様用 Client ID が変更されました。入力した値でよいか確認して、もう一度保存してください。',
+            );
+
+            return null;
         }
 
         $changed = $frontClientId !== $this->getSavedValue($savedConfig, 'front_client_id');
@@ -439,7 +453,10 @@ class LC_Page_Admin_EcAuthLogin2_Config extends LC_Page_Admin_Ex
             return null;
         }
 
+        // 前の保存で確かめられなかったときは、値が同じでも確かめ直す
+        $verified = $this->getSavedValue($savedConfig, 'front_client_verified') === '1';
         if ($changed
+            || !$verified
             || $config['client_id'] !== $this->getSavedValue($savedConfig, 'client_id')
             || $config['ecauth_base_url'] !== $this->getSavedValue($savedConfig, 'ecauth_base_url')
         ) {
@@ -462,7 +479,8 @@ class LC_Page_Admin_EcAuthLogin2_Config extends LC_Page_Admin_Ex
 
                 return null;
             }
-            if ($tenant === SC_Helper_EcAuthLogin2_FrontClient::TENANT_UNVERIFIED) {
+            $verified = $tenant !== SC_Helper_EcAuthLogin2_FrontClient::TENANT_UNVERIFIED;
+            if (!$verified) {
                 $warnings[] = 'お客様用 Client ID が管理者用と同じショップのものか確認できませんでした。入力した値が正しいか確認してください。';
             }
         }
@@ -470,6 +488,7 @@ class LC_Page_Admin_EcAuthLogin2_Config extends LC_Page_Admin_Ex
         $frontConfig = array(
             'front_client_id' => $frontClientId,
             'front_subject_client_id' => $frontClientId,
+            'front_client_verified' => $verified ? '1' : '',
         );
         if ($frontSecret !== '') {
             $frontConfig['front_client_secret'] = $frontSecret;
