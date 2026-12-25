@@ -8,7 +8,7 @@ parameters:
     excludePaths:
         - vendor
     scanDirectories:
-        - vendor/ec-cube/ec-cube2/data/class
+        - vendor/ec-cube2/ec-cube2/data/class
         - vendor/nanasess/ec-cube2-class-extends-stubs/data/class_extends
     bootstrapFiles:
         - vendor/autoload.php
