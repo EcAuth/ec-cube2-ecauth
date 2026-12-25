@@ -244,7 +244,7 @@ $objPlugin->doAction($parent_class_name.'_action_before', [$this]);
 1. **`$filename` はフレーム側の名前になる。** 出力フィルタが受け取るのは描画された
    最終 HTML で、管理ログイン画面では `login.tpl` ではなく **`login_frame.tpl`**
    （`LOGIN_FRAME`）が渡る。prefilter とは値が違う。フレーム名はエラー画面とも共通なので、
-   判定は `$filename` ではなく**プレースホルダの有無**（`strpos` 1 回）で行う
+   判定は `$filename` ではなく**プレースホルダの有無**（`strpos`）で行う。プレースホルダを足したら、早期 return の条件も見直す
 2. 出力フィルタはサイト全体の全ページで走る。無関係なページで即座に抜けること
 
 リクエスト内で状態を受け渡す先は**プラグインインスタンスのプロパティ**。

@@ -344,7 +344,7 @@ class EcAuthLogin2
      * $filename では判定しない。出力フィルタが受け取るのは描画された最終 HTML で、
      * ファイル名はフレーム側（login_frame.tpl）になる。フレーム名はエラー画面とも
      * 共通で、本体の LOGIN_FRAME 定数にも依存する。プレースホルダ自体の有無を見る方が
-     * 対象を取り違えず、無関係なページでは strpos 1 回で抜けられる。
+     * 対象を取り違えず、無関係なページでは strpos だけで抜けられる。
      *
      * 置換されなかった場合（このフックが未登録の古いインストール等）、
      * JS 側の比較は false になり「無効化されていない」と扱われる。UI は
@@ -359,7 +359,9 @@ class EcAuthLogin2
      */
     public function outputfilterTransform(&$source, $objPage, $filename)
     {
-        if (strpos($source, self::PLACEHOLDER_PASSWORD_LOGIN_DISABLED) === false) {
+        if (strpos($source, self::PLACEHOLDER_PASSWORD_LOGIN_DISABLED) === false
+            && strpos($source, self::PLACEHOLDER_AUTH_JS_URL) === false
+        ) {
             return;
         }
 

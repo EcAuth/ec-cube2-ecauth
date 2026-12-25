@@ -294,6 +294,15 @@ class SC_Helper_EcAuthLogin2
             return $customer;
         }
 
+        // ecauth_subject は一意なので、退会した会員に残っていると登録し直せない。
+        $objQuery->update(
+            'dtb_customer',
+            array(),
+            'ecauth_subject = ? AND del_flg = 1',
+            array($ecauthSubject),
+            array('ecauth_subject' => 'NULL')
+        );
+
         $customerId = $objQuery->nextVal('dtb_customer_customer_id');
 
         $arrCustomer = array(

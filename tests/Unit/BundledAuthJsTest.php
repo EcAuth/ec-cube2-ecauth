@@ -65,6 +65,19 @@ class BundledAuthJsTest extends TestCase
         self::assertStringContainsString('<script src="'.\EcAuthLogin2::getAuthJsUrl().'"></script>', $source);
     }
 
+    /**
+     * パスワードログインのプレースホルダを含まない画面でも置換する。
+     */
+    public function testUrlIsResolvedWithoutPasswordLoginPlaceholder()
+    {
+        defined('PLUGIN_HTML_URLPATH') || define('PLUGIN_HTML_URLPATH', '/plugin/');
+        $source = \EcAuthLogin2::PLACEHOLDER_AUTH_JS_URL;
+
+        (new \EcAuthLogin2(array()))->outputfilterTransform($source, null, 'site_frame.tpl');
+
+        self::assertSame(\EcAuthLogin2::getAuthJsUrl(), $source);
+    }
+
     public function testPluginDoesNotLoadFromCdn()
     {
         $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(
