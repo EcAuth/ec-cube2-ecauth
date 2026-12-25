@@ -161,8 +161,7 @@ class EcauthSubjectResetTest extends TestCase
 
     public function testClearDoesNotTouchCustomerTable()
     {
-        // dtb_customer.ecauth_subject は B2C の sub で、発番するのは EcAuth 側。
-        // テナントが変われば別の値が降ってきて衝突しないため、消すと紐付けを失うだけ。
+        // 会員はお客様用の Client に紐づくので、管理者用を変えただけでは消さない。
         $query = new FakeQuery(1);
         $helper = new SC_Helper_EcAuthLogin2();
         $helper->clearMemberEcauthSubjects($query);
@@ -195,5 +194,26 @@ class EcauthSubjectResetTest extends TestCase
         $helper->clearMemberEcauthSubjects($query);
 
         self::assertSame('CURRENT_TIMESTAMP', $query->updateCalls[0]['values']['update_date']);
+    }
+
+    public function testClearCustomersUsesOneUpdateAndKeepsUpdateDate()
+    {
+        $query = new FakeQuery('3');
+        $helper = new SC_Helper_EcAuthLogin2();
+
+        self::assertSame(3, $helper->clearCustomerEcauthSubjects($query));
+        self::assertCount(1, $query->updateCalls);
+        self::assertSame('dtb_customer', $query->updateCalls[0]['table']);
+        self::assertSame('ecauth_subject IS NOT NULL', $query->updateCalls[0]['where']);
+        self::assertSame(array('ecauth_subject' => 'NULL'), $query->updateCalls[0]['rawSql']);
+        self::assertSame(array(), $query->updateCalls[0]['values']);
+    }
+
+    public function testClearCustomersIssuesNoUpdateWhenNothingToClear()
+    {
+        $query = new FakeQuery(0);
+
+        self::assertSame(0, (new SC_Helper_EcAuthLogin2())->clearCustomerEcauthSubjects($query));
+        self::assertSame(array(), $query->updateCalls);
     }
 }

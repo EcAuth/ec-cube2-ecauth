@@ -14,6 +14,8 @@
  *   - ECCUBE_UPDATE_ARCHIVE: アップデート先となる新バージョンの tar.gz
  *     （未指定時は dist/ の最新を新バージョンとして使う）
  *
+ * 列・索引・表・フックが揃うことは、このテストの後に tests/check-schema.sh で確かめる。
+ *
  * 検証フロー:
  *   1. 旧バージョンをインストールして有効化
  *   2. 「アップデート」から新バージョンの tar.gz を投入
@@ -191,6 +193,8 @@ test.describe.serial('Web アップデート経路', () => {
     await page.goto(`${ADMIN_BASE}load_plugin_config.php?plugin_id=${pluginId}`);
     await expect(page.locator('body')).toContainText('EcAuth Login プラグイン設定');
     await expect(page.locator('input[name="client_id"]')).toBeVisible();
+    // 1.1.1 には無い、お客様用の欄
+    await expect(page.locator('input[name="front_client_id"]')).toBeVisible();
 
     // パスキー画面 = html/admin/ecauth/passkey.php の再配置が成功している
     await page.goto(`${ADMIN_BASE}ecauth/passkey.php`);
@@ -206,6 +210,11 @@ test.describe.serial('Web アップデート経路', () => {
 
     const passkeyButton = page.locator('#ecauth-passkey-login');
     await expect(passkeyButton).toBeVisible({ timeout: 10000 });
+
+    // auth-js は CDN ではなく、アップデートで配置した同梱ファイルを読む
+    const authJs = page.locator('script[src*="ecauth-auth.umd.js"]');
+    await expect(authJs).toHaveAttribute('src', /\/plugin\/EcAuthLogin2\/ecauth-auth\.umd\.js\?v=/);
+    expect(await page.evaluate(() => typeof (window as any).EcAuth?.webauthn?.authenticate)).toBe('function');
 
     // 旧実装は <button>、新実装は <a>
     expect(await passkeyButton.evaluate((el) => el.tagName)).toBe('A');

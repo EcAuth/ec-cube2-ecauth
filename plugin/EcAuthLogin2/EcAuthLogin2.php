@@ -49,6 +49,23 @@ class EcAuthLogin2
     public const PLACEHOLDER_PASSWORD_LOGIN_DISABLED = '%%ECAUTH_PASSWORD_LOGIN_DISABLED%%';
     public const PLACEHOLDER_PASSWORD_LOGIN_REJECTED = '%%ECAUTH_PASSWORD_LOGIN_REJECTED%%';
 
+    /**
+     * auth-js の URL のプレースホルダ。これも outputfilterTransform で置換する。
+     *
+     * アップデート直後は OPcache に残った旧版のクラスが新しいテンプレートをコンパイルすることがある。
+     * コンパイル時に置換すると、旧版が知らないプレースホルダが templates_c に残り続け、
+     * パスキーでログインできなくなる。
+     */
+    public const PLACEHOLDER_AUTH_JS_URL = '%%ECAUTH_AUTH_JS_URL%%';
+
+    /**
+     * 同梱した auth-js の版と、ファイルの SHA-256 の先頭 12 桁。
+     *
+     * 読み込む URL に付け、プラグインを更新したときにブラウザの古いキャッシュを使わせない。
+     * ファイルを差し替えたら、tools/auth-js.json と一緒に変える。
+     */
+    public const AUTH_JS_VERSION = '0.2.0-150cfe799f4c';
+
     /** @var array プラグイン情報 */
     protected $arrSelfInfo;
 
@@ -101,6 +118,16 @@ class EcAuthLogin2
     public static function getLegacyFileMap()
     {
         return require __DIR__.'/filemap_legacy.php';
+    }
+
+    /**
+     * 同梱した auth-js の URL。
+     *
+     * @return string
+     */
+    public static function getAuthJsUrl()
+    {
+        return PLUGIN_HTML_URLPATH.'EcAuthLogin2/ecauth-auth.umd.js?v='.self::AUTH_JS_VERSION;
     }
 
     public function __construct(array $arrSelfInfo)
@@ -180,7 +207,7 @@ class EcAuthLogin2
 
     /**
      * インストール処理。冪等。
-     * - dtb_customer / dtb_member に ecauth_subject カラムを追加
+     * - 列・索引・表を追加（schema.php）
      * - dtb_plugin.free_field1 が空なら空 JSON を初期投入
      * - PLUGIN_UPLOAD_REALDIR/EcAuthLogin2/ 配下のファイルを EC-CUBE のディレクトリツリーへコピー
      */
@@ -190,8 +217,8 @@ class EcAuthLogin2
         // カラムと初期設定だけが残った中途半端な状態になるため。
         $this->verifyRequiredFiles();
 
-        $this->ensureEcAuthSubjectColumn('dtb_customer');
-        $this->ensureEcAuthSubjectColumn('dtb_member', true);
+        $schema = require __DIR__.'/schema.php';
+        $schema->apply();
         $this->initializeDefaultConfig();
         $this->copyPluginFiles();
         // 1.0.4 以前が入っていた環境に上書きインストールした場合の残骸を掃除する。
@@ -340,10 +367,12 @@ class EcAuthLogin2
             array(
                 self::PLACEHOLDER_PASSWORD_LOGIN_DISABLED,
                 self::PLACEHOLDER_PASSWORD_LOGIN_REJECTED,
+                self::PLACEHOLDER_AUTH_JS_URL,
             ),
             array(
                 self::isAdminPasswordLoginDisabled() ? '1' : '0',
                 $this->adminPasswordLoginRejected ? '1' : '0',
+                self::getAuthJsUrl(),
             ),
             $source
         );
@@ -633,71 +662,6 @@ class EcAuthLogin2
     // ========================================================================
     // Internal: install ヘルパー
     // ========================================================================
-
-    /**
-     * 列とインデックスを冪等に確保する。
-     * 列だけ存在しインデックスが欠損している環境（途中失敗・手動追加・
-     * 旧バージョンからのアップグレード等）でもインデックスを補修する。
-     *
-     * @param string $table テーブル名
-     * @param bool $unique UNIQUE 制約を付けるか（dtb_member は UNIQUE 必須）
-     */
-    protected function ensureEcAuthSubjectColumn($table, $unique = false)
-    {
-        $objQuery = SC_Query_Ex::getSingletonInstance();
-
-        // (1) 列の確保
-        $columns = $objQuery->listTableFields($table);
-        if (!in_array('ecauth_subject', $columns)) {
-            $objQuery->query('ALTER TABLE ' . $table . ' ADD ecauth_subject VARCHAR(255)');
-            error_log('[EcAuthLogin2] Added ecauth_subject column to ' . $table);
-        }
-
-        // (2) インデックスの確保（列が既存でもインデックスだけ無い状態を補修）
-        $indexName = 'idx_' . $table . '_ecauth_subject';
-        if (!$this->indexExists($table, $indexName)) {
-            if ($unique) {
-                $objQuery->query('CREATE UNIQUE INDEX ' . $indexName . ' ON ' . $table . '(ecauth_subject)');
-            } else {
-                $objQuery->query('CREATE INDEX ' . $indexName . ' ON ' . $table . '(ecauth_subject)');
-            }
-            error_log('[EcAuthLogin2] Created index ' . $indexName . ' on ' . $table);
-        }
-    }
-
-    /**
-     * インデックス存在チェック（PostgreSQL / MySQL 両対応）。
-     * 確認失敗時は false を返し、後続の CREATE INDEX で例外を再表面化させる。
-     *
-     * @param string $table
-     * @param string $indexName
-     * @return bool
-     */
-    protected function indexExists($table, $indexName)
-    {
-        $objQuery = SC_Query_Ex::getSingletonInstance();
-        try {
-            if (defined('DB_TYPE') && DB_TYPE === 'pgsql') {
-                $row = $objQuery->getRow(
-                    'indexname',
-                    'pg_indexes',
-                    'tablename = ? AND indexname = ?',
-                    array($table, $indexName)
-                );
-            } else {
-                $row = $objQuery->getRow(
-                    'INDEX_NAME',
-                    'INFORMATION_SCHEMA.STATISTICS',
-                    'TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?',
-                    array($table, $indexName)
-                );
-            }
-        } catch (Exception $e) {
-            return false;
-        }
-
-        return !empty($row);
-    }
 
     protected function initializeDefaultConfig()
     {

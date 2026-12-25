@@ -97,6 +97,26 @@ require** して配置する。`plugin_info.php` の `$PLUGIN_VERSION` を上げ
 なお `plugin_update::update()` は配置後に `SC_Utils_Ex::clearCompliedTemplate()` を呼ぶので、
 テンプレート改変（後述）はアップデート経路でも反映される。
 
+### 列・索引・表は schema.php に足す
+
+インストール（`EcAuthLogin2::doInstall()`）とアップデート（`plugin_update.php`）の両方が
+`schema.php` を実行する。アップデート中は旧版の `EcAuthLogin2` クラスが読み込み済みなので、
+クラスのメソッドではなくファイルを直接 require する。**何度実行しても同じ形になるように書く。**
+足したら `tests/check-schema.sh` の一覧にも足す。CI が新規インストールと 1.1.1 からのアップデートの
+両方で照合する。
+
+### 同梱した auth-js を差し替えるとき
+
+CDN ではなく `html/plugin/ecauth-auth.umd.js` を配置して読む。差し替えるときは次の 3 つを揃える
+（`BundledAuthJsTest` が食い違いを検出する）。
+
+1. `plugin/EcAuthLogin2/html/plugin/ecauth-auth.umd.js`
+2. `tools/auth-js.json` の `version` と `sha256`
+3. `EcAuthLogin2::AUTH_JS_VERSION`（`{version}-{sha256 の先頭 12 桁}`。URL に付けて古いキャッシュを避ける）
+
+リリース時に `tools/verify-auth-js.sh` が npm の公開版と一致するかを確かめるので、
+**auth-js を先に npm へ公開する**。
+
 ### logo.png
 
 プラグイン管理画面に表示されるロゴ。**縦 65 × 横 65 ピクセル**（マニュアル 3-2）。
@@ -231,6 +251,11 @@ $objPlugin->doAction($parent_class_name.'_action_before', [$this]);
 `SC_Helper_Plugin::load()` が生成したインスタンスに全フックがバインドされるので、
 `LC_Page_Admin_Index_action_before` で立てたフラグを出力フィルタから読める。
 
+**新しいプレースホルダは、値が固定でも `outputfilterTransform` で置換する。** アップデート直後は
+OPcache に旧版のクラスが残り（`opcache.revalidate_freq` の既定は 2 秒）、旧版の `prefilterTransform` が
+新しいテンプレートをコンパイルすることがある。コンパイル時に置換すると、旧版が知らない
+プレースホルダが `templates_c` に残り続け、画面が壊れたままになる。
+
 ### ページオブジェクトに動的プロパティを足さない
 
 `SC_Display::prepare()` → `SC_View::assignobj()` はページオブジェクトの public プロパティを
@@ -282,8 +307,9 @@ try/catch で束ねられない。先に `client_id` を保存するとクリア
 管理画面から復旧できなくなる（手動 SQL 送り）。逆順なら落ちても接続先は旧のままで、
 保存し直せばやり直せる。
 
-`dtb_customer.ecauth_subject` は触らない。あちらは B2C の `sub` で、発番するのは
-プラグインではなく EcAuth 側であり、テナントが変われば別の値が降ってきて衝突しないため。
+`dtb_customer.ecauth_subject` は、お客様用の Client ID を**別のものに変えたとき**だけ
+`clearCustomerEcauthSubjects()` で消す。比べる相手は `front_client_id` ではなく
+`front_subject_client_id`（空にして保存した後も残る）なので、いったん空にして同じ値に戻しても消えない。
 
 自動クリアが効かない環境（旧バージョンのまま運用している等）でこの症状に当たった場合、
 EcAuth 側のログに `Failed to create or retrieve B2BUser: <uuid>` が出ていればこれ。
@@ -343,6 +369,13 @@ UPDATE dtb_member SET ecauth_subject = NULL, update_date = CURRENT_TIMESTAMP WHE
 `SC_Helper_EcAuthLogin2::CLIENT_RESOLVE_PATH` / `DEFAULT_DISCOVERY_URL` を参照。
 `client-resolve` の応答は無条件に信頼せず `SC_Helper_EcAuthLogin2_BaseUrl` で検証している
 （応答が汚染されるとトークン交換先ごと攻撃者のホストに向くため）。
+
+### Client は管理者用とお客様用の 2 つ
+
+Client ID の形は管理者用が `ec-{組織コード}-{32 桁}`、お客様用が `ec-{組織コード}-front-{32 桁}`。
+逆の欄に入れると管理者全員の紐付けを消しかねないので、設定画面は**保存前に**止める。
+組織コード自体が `-front` で終わることがあり、形だけでは決まらない。判定は
+`SC_Helper_EcAuthLogin2_FrontClient` に置き、EC-CUBE 4 系プラグインの `FrontClientPolicy` と規則を揃える。
 
 ## コーディング規約
 

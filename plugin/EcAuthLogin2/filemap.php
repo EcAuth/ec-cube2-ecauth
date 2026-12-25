@@ -63,6 +63,9 @@ return array(
     // @see EC-CUBE プラグイン開発マニュアル「3-2 プラグインファイル構成 / logo.png」
     'logo.png' => 'PLUGIN_HTML_REALDIR:EcAuthLogin2/logo.png',
 
+    // 同梱した @ecauth/auth-js（出どころは tools/auth-js.json）
+    'html/plugin/ecauth-auth.umd.js' => 'PLUGIN_HTML_REALDIR:EcAuthLogin2/ecauth-auth.umd.js',
+
     // 管理画面プラグイン管理「設定」リンクは
     // PLUGIN_UPLOAD_REALDIR/<PLUGIN_CODE>/config.php （= プラグインルートの config.php）
     // を直接 require_once する仕様のため、ファイルコピーは不要。

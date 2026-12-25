@@ -32,7 +32,7 @@ B2C ソーシャルログイン（OIDC フェデレーション）は実装途�
 1. [Releases](../../releases) から `EcAuthLogin2-X.Y.Z.tar.gz` をダウンロード（または自前で `./tools/build-archive.sh` で作成）。
 2. EC-CUBE 管理画面 > **オーナーズストア > プラグイン > プラグインを追加する** から tar.gz をアップロードする。
 3. プラグインを **有効化** する。
-4. プラグイン一覧の **「設定」** リンクから `Client ID` / `Client Secret` を入力して保存。
+4. プラグイン一覧の **「設定」** リンクから、管理者用の `Client ID` / `Client Secret` を入力して保存。
 5. （B2B のみ）管理画面 **基本情報管理 > パスキー管理** から「パスキーを追加」してパスワード再認証 → パスキー登録。
    パスキーは管理者ごとに登録するため、**店舗オーナー権限の管理者も各自で登録する**。
 6. ログアウトすると、次回のログイン画面に **「パスキーでログイン」** ボタンが表示される。
@@ -73,7 +73,9 @@ EC-CUBE 2 プラグイン仕様書 §3-3 に従い、フォルダごとではな
 
 GitHub Actions の `E2E (Web Install)` ワークフローで、tar.gz を実際に管理画面からアップロードする経路を毎回検証している。
 
-- `.github/workflows/e2e-web-install.yml` — tar.gz ビルド + `SKIP_PLUGIN_INSTALL=true` で素の EC-CUBE を起動 → Playwright で Web インストール → 設定保存までを検証
+- `.github/workflows/e2e-web-install.yml` — tar.gz ビルド + `SKIP_PLUGIN_INSTALL=true` で素の EC-CUBE を起動 → Playwright で Web インストール → 設定保存までを検証。
+  公開済みの 1.1.1 からのアップデートも同じワークフローで検証する
+- `tests/check-schema.sh` — 新規インストールとアップデートのどちらでも、列・索引・表・フックが同じ形で揃うことを DB で確かめる
 - `tests/web-install.spec.ts` — 上記フローのテスト本体
 - `tests/admin-passkey-flow.spec.ts` — `ECAUTH_E2E_ENABLED=1` 時のみ実行。仮想認証器（CDP `WebAuthn` ドメイン）を使ってパスキー登録〜ログインを検証
 - `tests/ecauth-login.spec.ts` — B2C ソーシャルログインフロー
@@ -116,8 +118,10 @@ ec-cube2-ecauth/
 │   ├── filemap.php                          # ファイル配置表
 │   ├── filemap_legacy.php                   # 1.0.4 以前の旧配置（削除対象）の一覧
 │   ├── required_files.php                   # 配置せずここから直接読むファイルの検証用一覧
+│   ├── schema.php                           # 列・索引・表の追加（インストールとアップデートで共用）
 │   ├── data/class/                          # ← EC-CUBE 本体へはコピーせず、ここから直接読む
 │   │   ├── helper/SC_Helper_EcAuthLogin2.php           # EcAuth API クライアント + 共通処理
+│   │   ├── helper/SC_Helper_EcAuthLogin2_FrontClient.php # お客様用 Client ID の判定
 │   │   └── pages/
 │   │       ├── ecauth/                                  # フロント側ページクラス
 │   │       │   ├── LC_Page_EcAuthLogin2_Authorize.php       # B2C 認可リダイレクト
@@ -137,10 +141,12 @@ ec-cube2-ecauth/
 │   │   └── admin/ecauth/                               # 管理画面 URL（/admin/ecauth/*.php）
 │   │       ├── passkey.php
 │   │       └── api/{verify-password,register-options,register-verify}.php
+│   ├── html/plugin/ecauth-auth.umd.js                  # 同梱した auth-js（/plugin/EcAuthLogin2/ に配置）
 │   ├── templates/
 │   │   └── admin/plg_EcAuthLogin2_admin_*.tpl          # 管理画面テンプレート
 │   └── tools/install-plugin.php                        # ★ 開発環境専用 CLI インストーラ
 ├── tools/build-archive.sh                              # tar.gz アーカイブビルド
+├── tools/{auth-js.json,verify-auth-js.sh}              # 同梱した auth-js の版の記録と、npm 公開版との照合
 ├── docker-entrypoint.sh                                # ★ 開発環境専用エントリポイント
 ├── Dockerfile                                          # plugin/EcAuthLogin2/ を data/downloads/ に配置するのみ
 ├── docker-compose.yml
@@ -194,14 +200,25 @@ EC-CUBE 2 の管理画面認証は `data/require_base.php` から呼ばれる
 
 ## DB スキーマ拡張
 
-`install()` の実行時に以下のカラムが追加される。
+インストール時とアップデート時に、`schema.php` が以下のカラムと表を追加する。何度実行しても同じ形になる。
 
 | テーブル | カラム | 制約 | 用途 |
 |---|---|---|---|
 | `dtb_member` | `ecauth_subject VARCHAR(255)` | UNIQUE INDEX | B2B パスキーの subject を管理者と紐付け |
-| `dtb_customer` | `ecauth_subject VARCHAR(255)` | INDEX | B2C ソーシャルログインの subject を顧客と紐付け |
+| `dtb_customer` | `ecauth_subject VARCHAR(255)` | UNIQUE INDEX | お客様用の subject を会員と紐付け |
+| `dtb_customer` | `ecauth_verified_email_hash VARCHAR(64)` | − | 会員が確認を済ませたメールアドレスのハッシュ |
 
-`uninstall()` ではカラムを保持する（データ保護のため）。
+| 表 | 用途 |
+|---|---|
+| `plg_ecauth_customer_sync` | 会員のメールアドレス変更・退会を EcAuth へ送る予定 |
+| `plg_ecauth_rate_limit` | 会員向け API の回数制限 |
+
+`ecauth_verified_email_hash` と 2 つの表は、会員向けのパスキー機能が使う。
+
+1.1.1 以前は `dtb_customer.ecauth_subject` の索引が一意ではなかった。アップデート時に重複があれば退会済みの会員の値を消し、
+それでも有効な会員どうしの重複が残るときは一意にせず、`error_log` に記録して続行する。
+
+`uninstall()` ではカラムと表を保持する（データ保護のため）。
 
 ## 管理画面のパスワード認証を無効化する
 
@@ -272,8 +289,11 @@ EC-CUBE 4 系プラグイン（`EcAuthLogin43`）では同じ役割を環境変�
 
 | キー | 必須 | 用途 |
 |---|---|---|
-| `client_id` | ◯ | EcAuth で発行された Client ID |
-| `client_secret` | ◯ | EcAuth で発行された Client Secret |
+| `client_id` | ◯ | 管理者用の Client ID |
+| `client_secret` | ◯ | 管理者用の Client Secret |
+| `front_client_id` | △ | お客様用の Client ID。会員向けの機能を使うときだけ設定する |
+| `front_client_secret` | △ | お客様用の Client Secret |
+| `front_subject_client_id` | − | 会員の `ecauth_subject` を発行したお客様用 Client ID。`front_client_id` を空にしても残し、同じ値に戻したときに紐付けを使う |
 | `ecauth_base_url` | △ | 未入力時は client_id から ClientResolveService 経由で自動解決 |
 | `rp_id` | △ | 未入力時はリクエストホスト名 |
 | `provider_name` | △ | B2C ソーシャルログイン時のフェデレーション先（federate-oauth2 等） |
