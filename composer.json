@@ -17,27 +17,21 @@
         "classmap": [
             "plugin/EcAuthLogin2/data/class",
             "vendor/nanasess/ec-cube2-class-extends-stubs/data/class_extends",
-            "vendor/ec-cube/ec-cube2/data/class",
-            "vendor/ec-cube/ec-cube2/data/class_extends"
+            "vendor/ec-cube2/ec-cube2/data/class",
+            "vendor/ec-cube2/ec-cube2/data/class_extends"
         ],
         "exclude-from-classmap": [
-            "vendor/ec-cube/ec-cube2/data/class_extends/helper_extends/SC_Helper_Plugin_Ex.php"
+            "vendor/ec-cube2/ec-cube2/data/class_extends/helper_extends/SC_Helper_Plugin_Ex.php"
         ]
     },
     "require-dev": {
-        "ec-cube/ec-cube2": "dev-master@dev",
+        "ec-cube2/ec-cube2": "^2.25",
         "friendsofphp/php-cs-fixer": "^3.0",
         "nanasess/ec-cube2-class-extends-stubs": "^1.0",
         "phpstan/phpstan": "^1.10",
         "phpunit/phpunit": "^8.4 || ^9.0 || ^13.0",
         "rector/rector": "^1.0"
     },
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/EC-CUBE/ec-cube2"
-        }
-    ],
     "autoload-dev": {
         "psr-4": {
             "EcAuthLogin2\\Tests\\": "tests/"

@@ -35,7 +35,8 @@ updates:
 
   # Composer パッケージの自動更新
   # require は空で、require-dev の静的解析・テストツールのみが対象。
-  # ec-cube/ec-cube2 は dev-master@dev 指定のため Dependabot の対象外。
+  # 本体は Packagist の ec-cube2/ec-cube2 を使う。GitHub を vcs で直接参照すると、
+  # ジョブごとに全ブランチとタグを API で読み、CI が API の上限で落ちる。
   - package-ecosystem: "composer"
     directory: "/"
     schedule:
