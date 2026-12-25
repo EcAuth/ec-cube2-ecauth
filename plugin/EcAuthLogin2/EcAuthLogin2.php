@@ -58,8 +58,8 @@ class EcAuthLogin2
      */
     public const PLACEHOLDER_AUTH_JS_URL = '%%ECAUTH_AUTH_JS_URL%%';
 
-    /** 会員のログイン画面のテンプレートで、設定値（JSON）を埋める位置 */
-    public const PLACEHOLDER_CUSTOMER_LOGIN = '%%ECAUTH_CUSTOMER_LOGIN%%';
+    /** 店舗の画面へ差し込むテンプレートで、設定値（JSON）を埋める位置 */
+    public const PLACEHOLDER_FRONT_SETTINGS = '%%ECAUTH_FRONT_SETTINGS%%';
 
     /**
      * 同梱した auth-js の版と、ファイルの SHA-256 の先頭 12 桁。
@@ -68,6 +68,9 @@ class EcAuthLogin2
      * ファイルを差し替えたら、tools/auth-js.json と一緒に変える。
      */
     public const AUTH_JS_VERSION = '0.2.0-150cfe799f4c';
+
+    /** @var SC_Helper_EcAuthLogin2_CustomerEntry|null 会員登録と会員編集の画面でだけ入る */
+    private $objCustomerEntry;
 
     /** @var array プラグイン情報 */
     protected $arrSelfInfo;
@@ -223,6 +226,23 @@ class EcAuthLogin2
         require_once PLUGIN_UPLOAD_REALDIR . 'EcAuthLogin2/data/class/helper/SC_Helper_EcAuthLogin2.php';
         require_once PLUGIN_UPLOAD_REALDIR . 'EcAuthLogin2/data/class/helper/SC_Helper_EcAuthLogin2_CustomerSync.php';
         SC_Helper_EcAuthLogin2_CustomerSync::start($objPage);
+        require_once PLUGIN_UPLOAD_REALDIR . 'EcAuthLogin2/data/class/helper/SC_Helper_EcAuthLogin2_CustomerEntry.php';
+        $this->objCustomerEntry = SC_Helper_EcAuthLogin2_CustomerEntry::start($objPage);
+    }
+
+    /**
+     * ページの処理が終わり、画面を描く前に、全てのページで呼ばれる（LC_Page_process）。
+     *
+     * preProcess() と同じく、メソッドがあれば本体が登録する。
+     *
+     * @param LC_Page $objPage
+     * @return void
+     */
+    public function process($objPage)
+    {
+        if ($this->objCustomerEntry !== null) {
+            $this->objCustomerEntry->finish($objPage);
+        }
     }
 
     /**
@@ -422,9 +442,11 @@ class EcAuthLogin2
         // ブロックやエラー画面でも呼ばれるので、対象の画面かどうかを先に見る
         $template = empty($objPage->tpl_mainpage) ? '' : (string) $objPage->tpl_mainpage;
         $isMypage = !empty($objPage->tpl_login) && !empty($objPage->tpl_mypageno);
-        $screen = preg_match('#(?:^|/)(?:(mypage)/login|(shopping)/index)\.tpl$#', $template, $matches)
-            ? end($matches)
-            : null;
+        $screen = preg_match(
+            '#(?:^|/)(mypage/login|shopping/index|entry/index|regist/complete)\.tpl$#',
+            $template,
+            $matches
+        ) ? strtok($matches[1], '/') : null;
         if (!$isMypage && $screen === null) {
             return;
         }
@@ -445,6 +467,31 @@ class EcAuthLogin2
             return;
         }
 
+        if ($screen === 'entry') {
+            if ($this->objCustomerEntry !== null && $this->objCustomerEntry->isSignupAvailable()) {
+                $source = $this->insertBeforeBodyEnd($source, self::renderFrontPart('entry', array(
+                    'checked' => $this->objCustomerEntry->isSignup(),
+                )));
+            }
+
+            return;
+        }
+        if ($screen === 'regist') {
+            $token = $objPasskey->getEntryToken();
+            if ($token !== null) {
+                $source = $this->insertBeforeBodyEnd($source, self::renderFrontPart('regist', array(
+                    'authJsUrl' => self::getAuthJsUrl(),
+                    'optionsUrl' => ROOT_URLPATH . 'ecauth/customer/entry-options.php',
+                    'verifyUrl' => ROOT_URLPATH . 'ecauth/customer/entry-verify.php',
+                    'csrfToken' => $token,
+                    'mypageUrl' => ROOT_URLPATH . 'mypage/' . DIR_INDEX_PATH,
+                    'forgotUrl' => ROOT_URLPATH . 'forgot/' . DIR_INDEX_PATH,
+                )));
+            }
+
+            return;
+        }
+
         if ($screen === SC_Helper_EcAuthLogin2_CustomerPasskey::SCREEN_MYPAGE) {
             $_SESSION['ecauth_customer_login_return'] = self::toReturnPath(
                 isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : ''
@@ -453,7 +500,7 @@ class EcAuthLogin2
         $hasError = !empty($_SESSION['ecauth_customer_login_error']);
         unset($_SESSION['ecauth_customer_login_error']);
 
-        $source = $this->insertBeforeBodyEnd($source, self::renderCustomerLogin(array(
+        $source = $this->insertBeforeBodyEnd($source, self::renderFrontPart('login', array(
             'authJsUrl' => self::getAuthJsUrl(),
             'optionsUrl' => ROOT_URLPATH . 'ecauth/customer/login-options.php?screen=' . $screen,
             'verifyUrl' => ROOT_URLPATH . 'ecauth/customer/login-verify.php',
@@ -463,18 +510,19 @@ class EcAuthLogin2
     }
 
     /**
-     * ログイン画面に出す部品の HTML。
+     * 店舗の画面に差し込む部品の HTML。
      *
+     * @param string $name templates/front/ のテンプレートの名前
      * @param array $settings 画面の JavaScript に渡す値
      *
      * @return string
      */
-    public static function renderCustomerLogin(array $settings)
+    public static function renderFrontPart($name, array $settings)
     {
-        $html = (string) file_get_contents(__DIR__ . '/templates/front/plg_EcAuthLogin2_login_passkey.tpl');
+        $html = (string) file_get_contents(__DIR__ . '/templates/front/plg_EcAuthLogin2_' . $name . '_passkey.tpl');
 
         return str_replace(
-            self::PLACEHOLDER_CUSTOMER_LOGIN,
+            self::PLACEHOLDER_FRONT_SETTINGS,
             (string) json_encode($settings, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
             $html
         );

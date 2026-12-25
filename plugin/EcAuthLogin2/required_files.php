@@ -48,6 +48,7 @@ return array(
     // 共通ヘルパー
     'data/class/helper/SC_Helper_EcAuthLogin2.php',
     'data/class/helper/SC_Helper_EcAuthLogin2_BaseUrl.php',
+    'data/class/helper/SC_Helper_EcAuthLogin2_CustomerEntry.php',
     'data/class/helper/SC_Helper_EcAuthLogin2_CustomerPasskey.php',
     'data/class/helper/SC_Helper_EcAuthLogin2_CustomerSync.php',
     'data/class/helper/SC_Helper_EcAuthLogin2_FrontClient.php',
@@ -83,6 +84,8 @@ return array(
     'templates/admin/plg_EcAuthLogin2_admin_basis_subnavi.tpl',
 
     // 店舗の画面のテンプレート
+    'templates/front/plg_EcAuthLogin2_entry_passkey.tpl',
     'templates/front/plg_EcAuthLogin2_login_passkey.tpl',
     'templates/front/plg_EcAuthLogin2_mypage_passkey.tpl',
+    'templates/front/plg_EcAuthLogin2_regist_passkey.tpl',
 );

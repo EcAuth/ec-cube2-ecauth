@@ -17,7 +17,7 @@ require_once __DIR__ . '/../../helper/SC_Helper_EcAuthLogin2_RateLimit.php';
 /**
  * 会員のパスキーの操作。店舗の画面の JavaScript（auth-js）から呼ばれ、JSON だけを返す。
  *
- * login-* はログイン前に、それ以外はログイン中の会員が使う。
+ * login-* はログイン前に、entry-* は会員登録の完了画面で、それ以外はログイン中の会員が使う。
  */
 class LC_Page_EcAuthLogin2_CustomerPasskeyApi extends LC_Page_EcAuthLogin2_PasskeyApi
 {
@@ -32,15 +32,23 @@ class LC_Page_EcAuthLogin2_CustomerPasskeyApi extends LC_Page_EcAuthLogin2_Passk
         $objHelper = new SC_Helper_EcAuthLogin2();
         $objPasskey = new SC_Helper_EcAuthLogin2_CustomerPasskey($objHelper);
         // プラグインを無効にすると本体はこのクラスを読み込まない。配置したファイルは残るので、ここで止める。
-        if (!class_exists('EcAuthLogin2', false) || !$objPasskey->isAvailable() || !$this->isValidCsrfToken()) {
+        $isEntry = strpos($this->endpoint, 'entry-') === 0;
+        if (!class_exists('EcAuthLogin2', false)
+            || !$objPasskey->isAvailable()
+            || (!$isEntry && !$this->isValidCsrfToken())
+        ) {
             $this->respond(403, array('error' => 'forbidden'));
 
             return;
         }
 
-        $result = strpos($this->endpoint, 'login-') === 0
-            ? $this->handleLogin($objHelper, $objPasskey)
-            : $this->handleCustomer($objHelper, $objPasskey);
+        if ($isEntry) {
+            $result = $this->handleEntry($objHelper, $objPasskey);
+        } else {
+            $result = strpos($this->endpoint, 'login-') === 0
+                ? $this->handleLogin($objHelper, $objPasskey)
+                : $this->handleCustomer($objHelper, $objPasskey);
+        }
         $this->respond($result['status'], $result['body']);
     }
 
@@ -64,6 +72,27 @@ class LC_Page_EcAuthLogin2_CustomerPasskeyApi extends LC_Page_EcAuthLogin2_Passk
         return $response === null
             ? $this->invalidRequest()
             : $objPasskey->verifyLogin($response, $this->getRedirectUri());
+    }
+
+    /**
+     * 会員登録の完了画面からの登録。許可ごとに変わる値で確かめるので、画面のトークンは使わない。
+     *
+     * @return array{status: int, body: array}
+     */
+    protected function handleEntry(
+        SC_Helper_EcAuthLogin2 $objHelper,
+        SC_Helper_EcAuthLogin2_CustomerPasskey $objPasskey
+    ) {
+        $customer = $objPasskey->findCustomerAfterEntry(
+            isset($_SERVER['HTTP_X_CSRF_TOKEN']) ? $_SERVER['HTTP_X_CSRF_TOKEN'] : null
+        );
+        if ($customer === null) {
+            return array('status' => 403, 'body' => array('error' => 'grant_expired'));
+        }
+
+        return $this->endpoint === 'entry-options'
+            ? $this->beginRegistration($objHelper, $objPasskey, $customer)
+            : $this->verifyRegistration($objPasskey, $customer);
     }
 
     /**
@@ -95,32 +124,55 @@ class LC_Page_EcAuthLogin2_CustomerPasskeyApi extends LC_Page_EcAuthLogin2_Passk
                     ? $objPasskey->beginReauthentication($objHelper->getRpId())
                     : $this->tooManyRequests();
             case 'register-options':
-                return $this->consume('register', $customerId)
-                    ? $objPasskey->beginRegistration($customer, $objHelper->getRpId())
-                    : $this->tooManyRequests();
+                return $this->beginRegistration($objHelper, $objPasskey, $customer);
+            case 'reauth-verify':
+                $response = $this->readWebAuthnResponse();
+
+                return $response === null
+                    ? $this->invalidRequest()
+                    : $objPasskey->verifyReauthentication($customer, $response, $this->getRedirectUri());
         }
 
-        $response = $this->readWebAuthnResponse();
-        if ($response === null) {
-            return $this->invalidRequest();
-        }
-        if ($this->endpoint === 'reauth-verify') {
-            return $objPasskey->verifyReauthentication($customer, $response, $this->getRedirectUri());
-        }
-
-        $result = $objPasskey->verifyRegistration(
-            $customer,
-            $response,
-            SC_Helper_EcAuthLogin2::resolveDeviceName(
-                isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : null
-            )
-        );
+        $result = $this->verifyRegistration($objPasskey, $customer);
         if ($result['status'] === 200) {
             // 画面は登録の後に読み込み直す。そのときに出す
             $_SESSION['ecauth_customer_passkey_notice'] = 'added';
         }
 
         return $result;
+    }
+
+    /**
+     * @param array $customer dtb_customer の行
+     * @return array{status: int, body: array}
+     */
+    private function beginRegistration(
+        SC_Helper_EcAuthLogin2 $objHelper,
+        SC_Helper_EcAuthLogin2_CustomerPasskey $objPasskey,
+        array $customer
+    ) {
+        return $this->consume('register', $customer['customer_id'])
+            ? $objPasskey->beginRegistration($customer, $objHelper->getRpId())
+            : $this->tooManyRequests();
+    }
+
+    /**
+     * @param array $customer dtb_customer の行
+     * @return array{status: int, body: array}
+     */
+    private function verifyRegistration(SC_Helper_EcAuthLogin2_CustomerPasskey $objPasskey, array $customer)
+    {
+        $response = $this->readWebAuthnResponse();
+
+        return $response === null
+            ? $this->invalidRequest()
+            : $objPasskey->verifyRegistration(
+                $customer,
+                $response,
+                SC_Helper_EcAuthLogin2::resolveDeviceName(
+                    isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : null
+                )
+            );
     }
 
     /**

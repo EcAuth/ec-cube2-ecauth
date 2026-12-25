@@ -45,5 +45,7 @@ defined('LOGIN_RETRY_INTERVAL') || define('LOGIN_RETRY_INTERVAL', 3);
 defined('SAFE') || define('SAFE', false);
 defined('DEVICE_TYPE_MOBILE') || define('DEVICE_TYPE_MOBILE', 1);
 defined('DEVICE_TYPE_SMARTPHONE') || define('DEVICE_TYPE_SMARTPHONE', 2);
+defined('PASSWORD_MIN_LEN') || define('PASSWORD_MIN_LEN', 8);
+defined('PASSWORD_MAX_LEN') || define('PASSWORD_MAX_LEN', 100);
 defined('DIR_INDEX_PATH') || define('DIR_INDEX_PATH', '');
 defined('PENDING_ORDER_CANCEL_FLAG') || define('PENDING_ORDER_CANCEL_FLAG', true);

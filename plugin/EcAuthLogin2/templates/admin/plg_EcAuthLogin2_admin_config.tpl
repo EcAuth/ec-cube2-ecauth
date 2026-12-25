@@ -53,6 +53,15 @@
 <div class="ecauth-config">
     <h2>EcAuth Login プラグイン設定</h2>
 
+    <!--{* ポップアップを開いてすぐ目に入るように、入力欄より前に出す *}-->
+    <!--{if !$customer_confirm_mail_enabled}-->
+    <div id="ecauth-customer-confirm-mail-notice" role="alert" style="margin: 0 0 1em; padding: 0.8em; background: #fff8e1; border: 1px solid #e0c36a; border-left-width: 6px; font-size: 0.9em; line-height: 1.6;">
+        <p style="margin: 0 0 0.4em; font-size: 1.1em;"><strong>警告: 会員登録時の確認メール（仮会員）が無効です</strong></p>
+        登録されたメールアドレスが本人のものか確かめられないため、お客様用のパスキーを使う場合は有効にしてください。無効のままでは、パスキーだけでの新規会員登録を使えません。<br />
+        「システム設定 &gt; パラメーター設定」の CUSTOMER_CONFIRM_MAIL を true にすると有効になります。
+    </div>
+    <!--{/if}-->
+
     <!--{if $arrErr}-->
     <div class="message" style="color: #e60012; margin-bottom: 1em;">
         <ul>
@@ -125,12 +134,6 @@
                 <td>
                     <input type="password" name="front_client_secret" value="" size="60" maxlength="<!--{$smarty.const.MTEXT_LEN}-->"
                         placeholder="<!--{if $has_front_client_secret}-->●●●●●●●●●●●●●●●●（保存済み。変更時のみ入力）<!--{/if}-->" autocomplete="new-password" />
-                    <!--{if !$customer_confirm_mail_enabled}-->
-                    <div id="ecauth-customer-confirm-mail-notice" style="margin-top: 0.8em; padding: 0.6em; background: #fff8e1; border: 1px solid #e0c36a; border-radius: 4px; font-size: 0.9em;">
-                        会員登録時の確認メールが無効になっています。お客様用のパスキーを使う場合は、有効にすることをおすすめします。無効のままでは、パスキーだけでの新規会員登録を使えません。<br />
-                        「システム設定 &gt; パラメーター設定」の <strong style="font-weight: normal;">CUSTOMER_CONFIRM_MAIL</strong> を true にすると有効になります。
-                    </div>
-                    <!--{/if}-->
                 </td>
             </tr>
             <tr>

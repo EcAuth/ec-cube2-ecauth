@@ -317,6 +317,64 @@ class SC_Helper_EcAuthLogin2_CustomerPasskey
             && $grant['expires_at'] > time();
     }
 
+    /**
+     * 許可を取り消す。ログアウトした後の端末を触った人に、パスキーを作らせない。
+     *
+     * @return void
+     */
+    public static function revokeCreation()
+    {
+        unset($_SESSION[self::SESSION_GRANT]);
+    }
+
+    /**
+     * 会員登録の確認メールのリンクを開いた直後に、パスキーを 1 つ作れるようにする。
+     *
+     * まだログインしていないので、会員は許可から決める（findCustomerAfterEntry()）。本人確認で出した
+     * 許可は、ログアウトした後に使えてはいけないので、token を持つものだけをログインなしで使わせる。
+     * token は許可ごとに変わるので、先に開いた画面から、後で登録した別の会員のパスキーは作れない。
+     *
+     * @param array $customer dtb_customer の行
+     * @return void
+     */
+    public function grantCreationAfterEntry(array $customer)
+    {
+        $this->grantCreation($customer);
+        $_SESSION[self::SESSION_GRANT]['token'] = bin2hex(random_bytes(32));
+    }
+
+    /**
+     * 会員登録の完了画面に渡す値。
+     *
+     * @return string|null 作る許可が無いか、期限が切れていれば null
+     */
+    public function getEntryToken()
+    {
+        $grant = isset($_SESSION[self::SESSION_GRANT]) ? $_SESSION[self::SESSION_GRANT] : null;
+
+        return is_array($grant) && isset($grant['token']) && $grant['expires_at'] > time() ? $grant['token'] : null;
+    }
+
+    /**
+     * @param mixed $token 会員登録の完了画面が送ってきた値
+     * @return array|null dtb_customer の行。許可が無いか、本会員でなければ null
+     */
+    public function findCustomerAfterEntry($token)
+    {
+        $expected = $this->getEntryToken();
+        if ($expected === null || !is_string($token) || !hash_equals($expected, $token)) {
+            return null;
+        }
+        $customer = $this->query()->getRow(
+            '*',
+            'dtb_customer',
+            'customer_id = ?',
+            array($_SESSION[self::SESSION_GRANT]['customer_id'])
+        );
+
+        return is_array($customer) && $this->isRegular($customer) ? $customer : null;
+    }
+
     // ------------------------------------------------------------------
     // 登録・一覧・削除
     // ------------------------------------------------------------------
