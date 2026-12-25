@@ -367,6 +367,19 @@ UPDATE dtb_member SET ecauth_subject = NULL, update_date = CURRENT_TIMESTAMP WHE
 `skip_load_page_layout` を立ててから `sfGetPageLayout()` で「MYページ」の配置を読む。行を足すとテンプレートを
 本体のディレクトリに置く必要があり、店舗が変えた配置とも別になるため。
 
+### 会員の変更はリクエストの終わりに読み直して見つける
+
+会員の更新を 1 か所で捕まえるフックは本体に無い。退会や会員情報の変更は `sendRedirect()` で終わるので、
+`_action_after` も呼ばれない。`SC_Helper_EcAuthLogin2_CustomerSync` は、処理の前に会員の行を控え、
+`register_shutdown_function` で読み直して比べる。
+
+- **入口は `preProcess()`**。本体は `method_exists()` で確かめてから全ページのスーパーフックに登録する。
+  `$HOOK_POINTS` に足すと、アップデート直後に OPcache に残った旧版のクラスで無いメソッドを呼び、PHP 8 では画面が落ちる
+- 会員を変更する画面を増やしたら `resolveTarget()` にも足す
+- リクエストの終わりに `inTransaction()` なら、本体の処理が途中で終わっている。記録も送信もしない
+- 送るときは会員の行を `FOR UPDATE` でロックして、状態を読み直す。PostgreSQL は `SET` を PREPARE できないので、
+  ロック待ちの上限は `set_config()` で指定する
+
 ### 会員のログインに SC_Customer::setLogin() を使わない
 
 メールアドレスで会員を引き、携帯メールアドレスにも一致するので、別の会員でログインし得る。`ecauth_subject` で

@@ -209,6 +209,23 @@ class EcAuthLogin2
     }
 
     /**
+     * 本体が全ページの処理の前に呼ぶ（スーパーフック）。会員の変更を EcAuth に伝える準備をする。
+     *
+     * plugin_info.php の $HOOK_POINTS には書かない。本体はこのメソッドがあるときだけ登録するので、
+     * アップデート直後に旧版のクラスが OPcache に残っていても、無いメソッドを呼んで画面が落ちることがない。
+     *
+     * @param LC_Page_Ex $objPage
+     *
+     * @return void
+     */
+    public function preProcess($objPage)
+    {
+        require_once PLUGIN_UPLOAD_REALDIR . 'EcAuthLogin2/data/class/helper/SC_Helper_EcAuthLogin2.php';
+        require_once PLUGIN_UPLOAD_REALDIR . 'EcAuthLogin2/data/class/helper/SC_Helper_EcAuthLogin2_CustomerSync.php';
+        SC_Helper_EcAuthLogin2_CustomerSync::start($objPage);
+    }
+
+    /**
      * インストール処理。冪等。
      * - 列・索引・表を追加（schema.php）
      * - dtb_plugin.free_field1 が空なら空 JSON を初期投入

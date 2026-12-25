@@ -9,6 +9,8 @@
  */
 
 defined('HTML_REALDIR') || define('HTML_REALDIR', '');
+defined('CACHE_REALDIR') || define('CACHE_REALDIR', '');
+defined('DB_TYPE') || define('DB_TYPE', 'pgsql');
 defined('DATA_REALDIR') || define('DATA_REALDIR', '');
 defined('CLASS_REALDIR') || define('CLASS_REALDIR', '');
 defined('CLASS_EX_REALDIR') || define('CLASS_EX_REALDIR', '');

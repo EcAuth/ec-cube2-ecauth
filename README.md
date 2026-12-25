@@ -126,6 +126,7 @@ ec-cube2-ecauth/
 │   │   ├── helper/SC_Helper_EcAuthLogin2_FrontClient.php # お客様用 Client ID の判定
 │   │   ├── helper/SC_Helper_EcAuthLogin2_CustomerPasskey.php # 会員のログイン・本人確認・登録・一覧・削除
 │   │   ├── helper/SC_Helper_EcAuthLogin2_RateLimit.php  # 会員向け API の回数制限
+│   │   ├── helper/SC_Helper_EcAuthLogin2_CustomerSync.php # 会員の退会・メールアドレス変更を EcAuth に伝える
 │   │   └── pages/
 │   │       ├── ecauth/                                  # フロント側ページクラス
 │   │       │   ├── LC_Page_EcAuthLogin2_Authorize.php       # B2C 認可リダイレクト
@@ -325,6 +326,23 @@ EC-CUBE 4 系プラグイン（`EcAuthLogin43`）では同じ役割を環境変�
 - マイページに「パスキー」が増え、追加・一覧・削除ができる。追加の前に、パスワードか登録済みのパスキーで本人確認をする
 
 ログインできるのは、退会していない本会員だけ。フィーチャーフォン用の画面は対象外。
+
+### 退会とメールアドレスの変更
+
+会員の退会（管理画面での削除を含む）と、パスキーを使っている会員のメールアドレスの変更は、EcAuth に自動で伝わる。
+退会すると、EcAuth にあるその会員のデータとパスキーは消える。
+
+- 変更は `plg_ecauth_customer_sync` に記録し、応答を返した後に送る。送れなかったものは、間隔を空けて
+  （1 分から最長 1 日）、店舗か管理画面が開かれたときに送り直す
+- PHP-FPM 以外では、送り終わるまでブラウザの読み込み中の表示が続くことがある。1 件の通信は 5 秒で打ち切る
+- お客様用の Client を空にしている間の変更は、同じ Client ID に戻したときに送る
+- プラグインを無効にしている間の退会や SQL で直接行った退会（`del_flg = 1`）も、有効な間に見つけて送る。
+  ただし、次の 2 つは伝わらない
+  - その間の**メールアドレスの変更**
+  - お客様用の Client を別のものに切り替えて、パスキーとの紐付けが外れた会員の、その間の退会。元の Client に戻しても、
+    会員がマイページのパスキーの画面を開くまで紐付けは戻らない
+
+送れていないものは `SELECT * FROM plg_ecauth_customer_sync` で、失敗の記録は `data/logs/site.log` で確認できる。
 
 ### 回数の制限
 

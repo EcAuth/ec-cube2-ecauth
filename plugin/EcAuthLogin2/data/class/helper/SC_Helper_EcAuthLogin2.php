@@ -83,6 +83,27 @@ class SC_Helper_EcAuthLogin2
      */
     public const EXTERNAL_ID_PREFIX = 'member:';
 
+    /** @var int 接続を打ち切る秒数 */
+    private $connectTimeout = 30;
+
+    /** @var int 通信全体を打ち切る秒数 */
+    private $requestTimeout = 30;
+
+    /** @var array|null fixConfig() で読んだ設定 */
+    private $fixedConfig;
+
+    /**
+     * EcAuth との通信を打ち切る時間を変える
+     *
+     * @param int $connect 接続までの秒数
+     * @param int $request 通信全体の秒数
+     */
+    public function setTimeouts($connect, $request)
+    {
+        $this->connectTimeout = $connect;
+        $this->requestTimeout = $request;
+    }
+
     /**
      * プラグイン設定を取得
      *
@@ -90,9 +111,40 @@ class SC_Helper_EcAuthLogin2
      */
     public function getConfig()
     {
+        if ($this->fixedConfig !== null) {
+            return $this->fixedConfig;
+        }
         $objQuery = SC_Query_Ex::getSingletonInstance();
         $plugin = $objQuery->getRow('*', 'dtb_plugin', 'plugin_code = ?', array(self::PLUGIN_CODE));
 
+        return $this->decodeConfig($plugin);
+    }
+
+    /**
+     * 今の設定を読み、このインスタンスでは次に呼ぶまでその値を使う。
+     *
+     * 確かめた Client と、API を呼ぶ Client が、間の設定変更で食い違わないようにする。
+     *
+     * @param SC_Query $objQuery force_run を立てたもの。読めなくても処理を止めない
+     * @return bool 読めなければ false。前に読んだ値のままなので、使わずに中止する
+     */
+    public function fixConfig($objQuery)
+    {
+        $rows = $objQuery->getAll('SELECT free_field1 FROM dtb_plugin WHERE plugin_code = ?', array(self::PLUGIN_CODE));
+        if (!is_array($rows)) {
+            return false;
+        }
+        $this->fixedConfig = $this->decodeConfig($rows === array() ? array() : $rows[0]);
+
+        return true;
+    }
+
+    /**
+     * @param array|null $plugin dtb_plugin の行
+     * @return array
+     */
+    private function decodeConfig($plugin)
+    {
         if (empty($plugin['free_field1'])) {
             return array();
         }
@@ -1310,7 +1362,8 @@ class SC_Helper_EcAuthLogin2
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_TIMEOUT => 30,
+            CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
+            CURLOPT_TIMEOUT => $this->requestTimeout,
         ));
         if ($body !== null) {
             curl_setopt($ch, CURLOPT_POSTFIELDS, $body);

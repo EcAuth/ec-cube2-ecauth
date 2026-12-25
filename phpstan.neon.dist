@@ -1,6 +1,8 @@
 parameters:
     level: 5
     treatPhpDocTypesAsCertain: false
+    dynamicConstantNames:
+        - DB_TYPE
     paths:
         - plugin/EcAuthLogin2
     excludePaths:
