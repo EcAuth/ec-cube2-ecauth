@@ -65,7 +65,10 @@ class SC_Helper_EcAuthLogin2_RateLimit
                 self::TABLE,
                 array('rate_key' => $key, 'hits' => 0, 'expires_at' => $now + $seconds)
             );
-            $this->increment($key);
+            // 書き込めない間は回数が増えず、古い値で通してしまうので拒否する
+            if (!$this->increment($key)) {
+                return false;
+            }
         }
         $hits = $this->objQuery->get('hits', self::TABLE, 'rate_key = ?', array($key));
 
@@ -75,7 +78,8 @@ class SC_Helper_EcAuthLogin2_RateLimit
 
     /**
      * @param string $key
-     * @return bool 行があれば true
+     * @return bool 行があり、書き込めたら true
+     * @phpstan-impure
      */
     private function increment($key)
     {

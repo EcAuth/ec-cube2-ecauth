@@ -12,6 +12,12 @@ class FakeCustomerQuery
     /** @var array<int, array<string, mixed>> */
     public $customers;
 
+    /** @var bool */
+    public $force_run = false;
+
+    /** @var bool 書き込みを失敗させる */
+    public $broken = false;
+
     public function __construct(array $customers)
     {
         $this->customers = $customers;
@@ -40,6 +46,12 @@ class FakeCustomerQuery
 
     public function update($table, array $set, $where, array $values, array $raw = array())
     {
+        if ($this->broken) {
+            // 本体は force_run でなければここで処理を終わらせ、force_run ならステートメントを返す
+            Assert::assertTrue($this->force_run);
+
+            return new \stdClass();
+        }
         foreach ($this->customers as &$row) {
             if ($where === 'customer_id = ?' && $row['customer_id'] === $values[0]) {
                 $row = array_merge($row, $set);

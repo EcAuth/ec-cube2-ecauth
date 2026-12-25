@@ -392,7 +392,7 @@ class SC_Helper_EcAuthLogin2_CustomerPasskey
         $subject = isset($result['data']['subject']) ? $result['data']['subject'] : null;
         $credentialId = isset($result['data']['credential_id']) ? $result['data']['credential_id'] : null;
         if (!is_string($subject) || $subject === '' || !$this->link($customer, $subject)) {
-            // 登録を始めた後に、別の会員が同じ subject に紐付いた。使えないパスキーを残さない。
+            // 登録を始めた後に別の会員が同じ subject に紐付いたか、保存できなかった。使えないパスキーを残さない。
             if (!is_string($credentialId) || !$this->deletePasskey($customer, $credentialId)) {
                 $this->log(
                     'Could not delete a passkey that cannot be linked: customer_id=' . $customer['customer_id']
@@ -452,7 +452,7 @@ class SC_Helper_EcAuthLogin2_CustomerPasskey
      *
      * @param array $customer dtb_customer の行
      * @param string $subject
-     * @return bool 別の有効な会員が使っていて保存できなければ false
+     * @return bool 別の有効な会員が使っているか、書き込みに失敗したら false
      */
     private function link(array $customer, $subject)
     {
@@ -467,19 +467,29 @@ class SC_Helper_EcAuthLogin2_CustomerPasskey
 
         // 退会して同じメールアドレスで登録し直すと、EcAuth では同じユーザーになる。
         // 一意制約に当たらないよう、退会した会員の側を先に外す。
-        $this->query()->update(
+        // 書き込みに失敗しても処理を終わらせず、呼び出し元が EcAuth 側のパスキーを消せるようにする。
+        // getSingletonInstance() は複製を返すので、force_run は他の処理には影響しない。
+        $objQuery = $this->query();
+        $objQuery->force_run = true;
+        $objQuery->update(
             'dtb_customer',
             array(),
             'ecauth_subject = ? AND del_flg = 1',
             array($subject),
             array('ecauth_subject' => 'NULL')
         );
-        $this->query()->update(
+        $affected = $objQuery->update(
             'dtb_customer',
             array('ecauth_subject' => $subject),
             'customer_id = ?',
             array($customer['customer_id'])
         );
+        // 失敗すると、件数ではなくオブジェクトが返る
+        if (!is_int($affected)) {
+            $this->log('Could not save ecauth_subject: customer_id=' . $customer['customer_id']);
+
+            return false;
+        }
         $this->log('Linked ecauth_subject to customer: customer_id=' . $customer['customer_id']);
 
         return true;

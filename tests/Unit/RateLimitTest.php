@@ -37,6 +37,16 @@ class RateLimitTest extends TestCase
         self::assertFalse((new RateLimit($query))->consume('login', 'ip', 1000));
     }
 
+    public function testDeniesWhenExistingCountCannotBeIncremented()
+    {
+        $query = $this->createQuery();
+        $limit = new RateLimit($query);
+        $limit->consume('login', 'ip', 1000);
+        $query->broken = true;
+
+        self::assertFalse($limit->consume('login', 'ip', 1001));
+    }
+
     private function createQuery()
     {
         return new class {
@@ -54,7 +64,7 @@ class RateLimitTest extends TestCase
 
             public function update($table, array $set, $where, array $values, array $raw)
             {
-                if (!isset($this->rows[$values[0]])) {
+                if ($this->broken || !isset($this->rows[$values[0]])) {
                     return 0;
                 }
 
