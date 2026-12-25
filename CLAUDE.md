@@ -380,6 +380,19 @@ UPDATE dtb_member SET ecauth_subject = NULL, update_date = CURRENT_TIMESTAMP WHE
 - 送るときは会員の行を `FOR UPDATE` でロックして、状態を読み直す。PostgreSQL は `SET` を PREPARE できないので、
   ロック待ちの上限は `set_config()` で指定する
 
+### 会員登録と会員編集は preProcess() と process() で挟む
+
+`SC_Helper_EcAuthLogin2_CustomerEntry` が、会員登録・確認リンク・管理画面の会員編集の 3 画面だけを扱う。
+`process()` も `preProcess()` と同じく、メソッドがあれば本体が登録する（`LC_Page_process`）。`$HOOK_POINTS` には足さない。
+
+- パスワードは本体の処理の前に `$_POST` で置き換える。本体の確認画面は `arrForm` を hidden で出すので、
+  描画の前に `arrForm` から消す
+- 確認リンクの処理は `sendRedirect()` で終わり、`process()` は呼ばれない。`LC_Page_Regist_action_regist` を、
+  その場で `addAction()` する。本体が `secret_key` を作り直すので、会員は処理の前に控える
+- 完了画面でパスキーを作る許可（`grantCreationAfterEntry()`）は `token` を持つ。本人確認で出した許可には無く、
+  ログアウトした後に使えない。`token` は許可ごとに変わるので、画面のトークンの代わりに `X-CSRF-TOKEN` で送る
+- 2.17 系の本体は、確認リンクを開いた会員をログインさせる。2.25 系はさせない
+
 ### 会員のログインに SC_Customer::setLogin() を使わない
 
 メールアドレスで会員を引き、携帯メールアドレスにも一致するので、別の会員でログインし得る。`ecauth_subject` で
@@ -409,7 +422,8 @@ Client ID の形は管理者用が `ec-{組織コード}-{32 桁}`、お客様�
 `SC_Helper_EcAuthLogin2_FrontClient` に置き、EC-CUBE 4 系プラグインの `FrontClientPolicy` と規則を揃える。
 
 会員のパスキーの規則（`SC_Helper_EcAuthLogin2_CustomerPasskey`）と回数の上限（`SC_Helper_EcAuthLogin2_RateLimit`）も、
-4 系の `CustomerPasskeyService` とレート制限の設定に揃える。片方だけを変えない。
+4 系の `CustomerPasskeyService` とレート制限の設定に揃える。会員登録（`SC_Helper_EcAuthLogin2_CustomerEntry`）は
+`CustomerEntryListener` と `CustomerChangeListener` に揃える。片方だけを変えない。
 
 ## コーディング規約
 

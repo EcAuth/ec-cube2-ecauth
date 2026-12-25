@@ -17,7 +17,7 @@
 <p id="ecauth-customer-login-message" role="alert" hidden></p>
 <script>
 (function () {
-    var SETTINGS = %%ECAUTH_CUSTOMER_LOGIN%%;
+    var SETTINGS = %%ECAUTH_FRONT_SETTINGS%%;
     var MESSAGES = {
         processing: '認証しています',
         error: 'パスキーでログインできませんでした。もう一度お試しいただくか、パスワードでログインしてください。',

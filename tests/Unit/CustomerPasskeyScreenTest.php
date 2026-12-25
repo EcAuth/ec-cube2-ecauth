@@ -50,11 +50,16 @@ class CustomerPasskeyScreenTest extends TestCase
         );
     }
 
-    public function testSettingsCannotBreakOutOfScript()
+    /**
+     * @testWith ["login"]
+     *           ["entry"]
+     *           ["regist"]
+     */
+    public function testSettingsCannotBreakOutOfScript($name)
     {
-        $html = EcAuthLogin2::renderCustomerLogin(array('csrfToken' => '</script><b>\''));
+        $html = EcAuthLogin2::renderFrontPart($name, array('csrfToken' => '</script><b>\''));
 
-        self::assertStringNotContainsString(EcAuthLogin2::PLACEHOLDER_CUSTOMER_LOGIN, $html);
+        self::assertStringNotContainsString(EcAuthLogin2::PLACEHOLDER_FRONT_SETTINGS, $html);
         self::assertStringNotContainsString('</script><b>', $html);
         self::assertSame(1, preg_match('/var SETTINGS = (.+);/', $html, $matches));
         self::assertSame(array('csrfToken' => '</script><b>\''), json_decode($matches[1], true));

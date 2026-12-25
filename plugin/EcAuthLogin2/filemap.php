@@ -54,6 +54,8 @@ return array(
     'html/ecauth/customer/verify-password.php' => 'HTML_REALDIR:ecauth/customer/verify-password.php',
     'html/ecauth/customer/reauth-options.php' => 'HTML_REALDIR:ecauth/customer/reauth-options.php',
     'html/ecauth/customer/reauth-verify.php' => 'HTML_REALDIR:ecauth/customer/reauth-verify.php',
+    'html/ecauth/customer/entry-options.php' => 'HTML_REALDIR:ecauth/customer/entry-options.php',
+    'html/ecauth/customer/entry-verify.php' => 'HTML_REALDIR:ecauth/customer/entry-verify.php',
     'html/ecauth/customer/register-options.php' => 'HTML_REALDIR:ecauth/customer/register-options.php',
     'html/ecauth/customer/register-verify.php' => 'HTML_REALDIR:ecauth/customer/register-verify.php',
     'html/mypage/ecauth_passkey.php' => 'HTML_REALDIR:mypage/ecauth_passkey.php',
