@@ -318,6 +318,16 @@ class SC_Helper_EcAuthLogin2_CustomerPasskey
     }
 
     /**
+     * 許可を取り消す。ログアウトした後の端末を触った人に、パスキーを作らせない。
+     *
+     * @return void
+     */
+    public static function revokeCreation()
+    {
+        unset($_SESSION[self::SESSION_GRANT]);
+    }
+
+    /**
      * 会員登録の確認メールのリンクを開いた直後に、パスキーを 1 つ作れるようにする。
      *
      * まだログインしていないので、会員は許可から決める（findCustomerAfterEntry()）。本人確認で出した

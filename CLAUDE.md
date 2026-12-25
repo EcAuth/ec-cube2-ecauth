@@ -390,7 +390,8 @@ UPDATE dtb_member SET ecauth_subject = NULL, update_date = CURRENT_TIMESTAMP WHE
 - 確認リンクの処理は `sendRedirect()` で終わり、`process()` は呼ばれない。`LC_Page_Regist_action_regist` を、
   その場で `addAction()` する。本体が `secret_key` を作り直すので、会員は処理の前に控える
 - 完了画面でパスキーを作る許可（`grantCreationAfterEntry()`）は `token` を持つ。本人確認で出した許可には無く、
-  ログアウトした後に使えない。`token` は許可ごとに変わるので、画面のトークンの代わりに `X-CSRF-TOKEN` で送る
+  ログインせずには使えない。本体のログアウトはプラグインのセッションの値を消さないので、`start()` で消す。
+  `token` は許可ごとに変わるので、画面のトークンの代わりに `X-CSRF-TOKEN` で送る
 - 2.17 系の本体は、確認リンクを開いた会員をログインさせる。2.25 系はさせない
 
 ### 会員のログインに SC_Customer::setLogin() を使わない

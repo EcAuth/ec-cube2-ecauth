@@ -77,6 +77,14 @@ class SC_Helper_EcAuthLogin2_CustomerEntry
      */
     public static function start($objPage)
     {
+        if ($objPage instanceof LC_Page_FrontParts_LoginCheck) {
+            // 本体のログアウトは、プラグインのセッションの値を消さない
+            if (isset($_REQUEST['mode']) && $_REQUEST['mode'] === 'logout') {
+                SC_Helper_EcAuthLogin2_CustomerPasskey::revokeCreation();
+            }
+
+            return null;
+        }
         if (!$objPage instanceof LC_Page_Entry
             && !$objPage instanceof LC_Page_Regist
             && !$objPage instanceof LC_Page_Admin_Customer_Edit
@@ -274,6 +282,8 @@ class SC_Helper_EcAuthLogin2_CustomerEntry
             array($before['customer_id'], $before['email'])
         );
         if ($this->objPasskey->isAvailable()) {
+            // 他人が用意したセッションでリンクを開かせて、許可を横取りできないようにする
+            SC_Session_Ex::regenerateSID();
             $this->objPasskey->grantCreationAfterEntry($before);
         }
     }

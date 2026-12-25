@@ -190,6 +190,25 @@ class CustomerEntryTest extends TestCase
         self::assertNull($passkey->findCustomerAfterEntry($token));
     }
 
+    public function testLogoutRevokesGrant()
+    {
+        $page = new class extends \LC_Page_FrontParts_LoginCheck {
+            use WithoutPageLifecycle;
+        };
+        $this->activate();
+        $passkey = new Passkey($this->helper, $this->query);
+        foreach (array(null, array('logout'), 'login') as $mode) {
+            $_REQUEST['mode'] = $mode;
+            self::assertNull(Entry::start($page));
+            self::assertNotNull($passkey->getEntryToken());
+        }
+        $_REQUEST['mode'] = 'logout';
+        Entry::start($page);
+        unset($_REQUEST['mode']);
+
+        self::assertNull($passkey->getEntryToken());
+    }
+
     public function testWithdrawnCustomerCannotCreate()
     {
         $this->activate();
