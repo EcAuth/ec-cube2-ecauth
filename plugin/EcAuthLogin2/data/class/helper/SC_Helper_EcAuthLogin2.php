@@ -1358,6 +1358,61 @@ class SC_Helper_EcAuthLogin2
         return $this->httpRequest('GET', $url, $headers, null, $statusCode);
     }
 
+    /**
+     * PKCE の組を作る。セッションには保存しない
+     *
+     * @return array{verifier: string, challenge: string}
+     */
+    public function createPkcePair()
+    {
+        $verifier = $this->generateCodeVerifier();
+
+        return array('verifier' => $verifier, 'challenge' => $this->generateCodeChallenge($verifier));
+    }
+
+    /**
+     * パスキーの一覧に出す端末の名前を User-Agent から決める。
+     *
+     * @param string|null $userAgent
+     * @return string
+     */
+    public static function resolveDeviceName($userAgent)
+    {
+        if ($userAgent === null || $userAgent === '') {
+            return 'Unknown device';
+        }
+
+        $browser = 'Browser';
+        if (strpos($userAgent, 'Edg/') !== false || strpos($userAgent, 'Edge/') !== false) {
+            $browser = 'Edge';
+        } elseif (strpos($userAgent, 'OPR/') !== false || strpos($userAgent, 'Opera') !== false) {
+            $browser = 'Opera';
+        } elseif (strpos($userAgent, 'Firefox/') !== false) {
+            $browser = 'Firefox';
+        } elseif (strpos($userAgent, 'Chrome/') !== false) {
+            $browser = 'Chrome';
+        } elseif (strpos($userAgent, 'Safari/') !== false) {
+            $browser = 'Safari';
+        }
+
+        $os = 'Unknown OS';
+        if (strpos($userAgent, 'iPhone') !== false) {
+            $os = 'iOS';
+        } elseif (strpos($userAgent, 'iPad') !== false) {
+            $os = 'iPadOS';
+        } elseif (strpos($userAgent, 'Android') !== false) {
+            $os = 'Android';
+        } elseif (strpos($userAgent, 'Windows') !== false) {
+            $os = 'Windows';
+        } elseif (strpos($userAgent, 'Mac OS X') !== false || strpos($userAgent, 'Macintosh') !== false) {
+            $os = 'macOS';
+        } elseif (strpos($userAgent, 'Linux') !== false) {
+            $os = 'Linux';
+        }
+
+        return $browser . ' on ' . $os;
+    }
+
     private function generateCodeVerifier()
     {
         return $this->generateRandomString(self::CODE_VERIFIER_LENGTH);
@@ -1452,7 +1507,7 @@ class SC_Helper_EcAuthLogin2
      * @param string $message
      * @param mixed $context
      */
-    private function logSafely($message, $context)
+    protected function logSafely($message, $context)
     {
         if (is_array($context)) {
             foreach (array('access_token', 'id_token', 'refresh_token', 'client_secret') as $key) {

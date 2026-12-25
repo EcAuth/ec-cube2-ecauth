@@ -48,13 +48,17 @@ return array(
     // 共通ヘルパー
     'data/class/helper/SC_Helper_EcAuthLogin2.php',
     'data/class/helper/SC_Helper_EcAuthLogin2_BaseUrl.php',
+    'data/class/helper/SC_Helper_EcAuthLogin2_CustomerPasskey.php',
     'data/class/helper/SC_Helper_EcAuthLogin2_FrontClient.php',
     'data/class/helper/SC_Helper_EcAuthLogin2_IdToken.php',
     'data/class/helper/SC_Helper_EcAuthLogin2_Jwks.php',
+    'data/class/helper/SC_Helper_EcAuthLogin2_RateLimit.php',
 
     // フロント側ページクラス
     'data/class/pages/ecauth/LC_Page_EcAuthLogin2_Authorize.php',
     'data/class/pages/ecauth/LC_Page_EcAuthLogin2_Callback.php',
+    'data/class/pages/ecauth/LC_Page_EcAuthLogin2_CustomerPasskey.php',
+    'data/class/pages/ecauth/LC_Page_EcAuthLogin2_CustomerPasskeyApi.php',
     'data/class/pages/ecauth/LC_Page_EcAuthLogin2_PasskeyApi.php',
 
     // 管理画面ページクラス
@@ -76,4 +80,8 @@ return array(
     'templates/admin/plg_EcAuthLogin2_admin_login_passkey.tpl',
     'templates/admin/plg_EcAuthLogin2_admin_passkey_list.tpl',
     'templates/admin/plg_EcAuthLogin2_admin_basis_subnavi.tpl',
+
+    // 店舗の画面のテンプレート
+    'templates/front/plg_EcAuthLogin2_login_passkey.tpl',
+    'templates/front/plg_EcAuthLogin2_mypage_passkey.tpl',
 );

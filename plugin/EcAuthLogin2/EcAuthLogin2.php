@@ -58,6 +58,9 @@ class EcAuthLogin2
      */
     public const PLACEHOLDER_AUTH_JS_URL = '%%ECAUTH_AUTH_JS_URL%%';
 
+    /** 会員のログイン画面のテンプレートで、設定値（JSON）を埋める位置 */
+    public const PLACEHOLDER_CUSTOMER_LOGIN = '%%ECAUTH_CUSTOMER_LOGIN%%';
+
     /**
      * 同梱した auth-js の版と、ファイルの SHA-256 の先頭 12 桁。
      *
@@ -359,6 +362,8 @@ class EcAuthLogin2
      */
     public function outputfilterTransform(&$source, $objPage, $filename)
     {
+        $this->insertCustomerPasskey($source, $objPage);
+
         if (strpos($source, self::PLACEHOLDER_PASSWORD_LOGIN_DISABLED) === false
             && strpos($source, self::PLACEHOLDER_AUTH_JS_URL) === false
         ) {
@@ -378,6 +383,132 @@ class EcAuthLogin2
             ),
             $source
         );
+    }
+
+    /**
+     * 店舗の画面に、会員のパスキーの部品を差し込む。
+     *
+     * prefilterTransform を使わないのは、アップデート直後に OPcache に残った旧版のクラスが
+     * テンプレートをコンパイルすると、部品の無い templates_c が残り続けるため。
+     *
+     * @param string $source 描画済みの HTML
+     * @param LC_Page_Ex $objPage
+     *
+     * @return void
+     */
+    protected function insertCustomerPasskey(&$source, $objPage)
+    {
+        if (!is_object($objPage)) {
+            return;
+        }
+
+        // ブロックやエラー画面でも呼ばれるので、対象の画面かどうかを先に見る
+        $template = empty($objPage->tpl_mainpage) ? '' : (string) $objPage->tpl_mainpage;
+        $isMypage = !empty($objPage->tpl_login) && !empty($objPage->tpl_mypageno);
+        $screen = preg_match('#(?:^|/)(?:(mypage)/login|(shopping)/index)\.tpl$#', $template, $matches)
+            ? end($matches)
+            : null;
+        if (!$isMypage && $screen === null) {
+            return;
+        }
+        if (SC_Display_Ex::detectDevice() === DEVICE_TYPE_MOBILE) {
+            return;
+        }
+
+        require_once PLUGIN_UPLOAD_REALDIR . 'EcAuthLogin2/data/class/helper/SC_Helper_EcAuthLogin2_CustomerPasskey.php';
+        $objHelper = new SC_Helper_EcAuthLogin2();
+        $objPasskey = new SC_Helper_EcAuthLogin2_CustomerPasskey($objHelper);
+        if (!$objPasskey->isAvailable()) {
+            return;
+        }
+
+        if ($isMypage) {
+            $source = self::insertMypageNaviItem($source, $objPage->tpl_mypageno === 'ecauth_passkey');
+
+            return;
+        }
+
+        if ($screen === SC_Helper_EcAuthLogin2_CustomerPasskey::SCREEN_MYPAGE) {
+            $_SESSION['ecauth_customer_login_return'] = self::toReturnPath(
+                isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : ''
+            );
+        }
+        $hasError = !empty($_SESSION['ecauth_customer_login_error']);
+        unset($_SESSION['ecauth_customer_login_error']);
+
+        $source = $this->insertBeforeBodyEnd($source, self::renderCustomerLogin(array(
+            'authJsUrl' => self::getAuthJsUrl(),
+            'optionsUrl' => ROOT_URLPATH . 'ecauth/customer/login-options.php?screen=' . $screen,
+            'verifyUrl' => ROOT_URLPATH . 'ecauth/customer/login-verify.php',
+            'csrfToken' => (string) SC_Helper_Session_Ex::getToken(),
+            'hasError' => $hasError,
+        )));
+    }
+
+    /**
+     * ログイン画面に出す部品の HTML。
+     *
+     * @param array $settings 画面の JavaScript に渡す値
+     *
+     * @return string
+     */
+    public static function renderCustomerLogin(array $settings)
+    {
+        $html = (string) file_get_contents(__DIR__ . '/templates/front/plg_EcAuthLogin2_login_passkey.tpl');
+
+        return str_replace(
+            self::PLACEHOLDER_CUSTOMER_LOGIN,
+            (string) json_encode($settings, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
+            $html
+        );
+    }
+
+    /**
+     * マイページのナビに「パスキー」を足す。ナビが見つからなければ何もしない。
+     *
+     * @param string $source
+     * @param bool $selected
+     *
+     * @return string
+     */
+    public static function insertMypageNaviItem($source, $selected)
+    {
+        $item = '<li class="nav_ecauth_passkey"><a href="' . ROOT_URLPATH . 'mypage/ecauth_passkey.php"'
+            . ' class="' . ($selected ? 'selected' : '') . '" rel="external">パスキー</a></li>';
+
+        // PC は ul.mynavi_list、スマートフォンは #mypage_nav の中の ul
+        $result = preg_replace_callback(
+            '#(<ul[^>]*\bmynavi_list\b[^>]*>|<nav[^>]*\bid="mypage_nav"[^>]*>)(.*?)(</ul>)#s',
+            function ($matches) use ($item) {
+                // スマートフォンの本体の CSS は、項目ごとのクラスに幅を決め、最後の項目だけ右の罫線を
+                // 消して 1 行に収めている。最後でなくなる「退会手続き」が次の行に落ちないようにする。
+                $style = strpos($matches[1], '<nav') === 0
+                    ? '<style>#mypage_nav ul li.nav_ecauth_passkey { width: 33%; }'
+                        . ' #mypage_nav ul li.nav_refusal { border-right: none; }</style>'
+                    : '';
+
+                return $style . $matches[1] . $matches[2] . $item . $matches[3];
+            },
+            $source,
+            1
+        );
+
+        // 照合に失敗しても、画面を空にしない
+        return $result === null ? $source : $result;
+    }
+
+    /**
+     * ログインの後に戻るパスを、店舗の URL からの相対パスにする。
+     *
+     * @param string $requestUri
+     *
+     * @return string 店舗の外を指し得るものは mypage/
+     */
+    public static function toReturnPath($requestUri)
+    {
+        $path = strpos($requestUri, ROOT_URLPATH) === 0 ? substr($requestUri, strlen(ROOT_URLPATH)) : '';
+
+        return preg_match('#\Amypage/[\x21-\x5b\x5d-\x7e]*\z#', $path) ? $path : 'mypage/';
     }
 
     /**
@@ -641,24 +772,39 @@ class EcAuthLogin2
             $script
         );
 
-        // </body> 直前に挿入（無い場合は末尾追加）
-        // 置換は callback 形式にする。$script は JS なので `$0` `$1` のような
-        // メタ文字を含みうるが、preg_replace の置換文字列ではそれが後方参照として
-        // 展開され、スクリプトが静かに壊れる（`$0` がマッチした </body> に化ける）。
-        // @see insertB2CLoginButton() の同じ対処
-        if (stripos($source, '</body>') !== false) {
-            $source = preg_replace_callback(
-                '/<\/body>/i',
-                function ($matches) use ($script) {
-                    return $script . "\n" . $matches[0];
-                },
-                $source,
-                1
-            );
+        $source = $this->insertBeforeBodyEnd($source, $script);
+    }
 
-            return;
+    /**
+     * </body> の直前に挿入する。無ければ末尾に足す。
+     *
+     * 置換は callback 形式にする。$html は JS を含むので `$0` `$1` のような
+     * メタ文字を含みうるが、preg_replace の置換文字列ではそれが後方参照として
+     * 展開され、スクリプトが静かに壊れる（`$0` がマッチした </body> に化ける）。
+     *
+     * @see insertB2CLoginButton() の同じ対処
+     *
+     * @param string $source
+     * @param string $html
+     *
+     * @return string
+     */
+    private function insertBeforeBodyEnd($source, $html)
+    {
+        if (stripos($source, '</body>') === false) {
+            return $source . $html;
         }
-        $source .= $script;
+
+        $result = preg_replace_callback(
+            '/<\/body>/i',
+            function ($matches) use ($html) {
+                return $html . "\n" . $matches[0];
+            },
+            $source,
+            1
+        );
+
+        return $result === null ? $source : $result;
     }
 
     // ========================================================================
@@ -774,6 +920,7 @@ class EcAuthLogin2
             }
         }
         $this->cleanupEmptyDir(HTML_REALDIR . 'ecauth/passkey');
+        $this->cleanupEmptyDir(HTML_REALDIR . 'ecauth/customer');
         $this->cleanupEmptyDir(HTML_REALDIR . 'ecauth');
         if (defined('ADMIN_DIR')) {
             $this->cleanupEmptyDir(HTML_REALDIR . ADMIN_DIR . 'ecauth/api');
