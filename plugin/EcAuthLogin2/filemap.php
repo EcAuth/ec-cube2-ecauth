@@ -59,6 +59,7 @@ return array(
     'html/ecauth/customer/register-options.php' => 'HTML_REALDIR:ecauth/customer/register-options.php',
     'html/ecauth/customer/register-verify.php' => 'HTML_REALDIR:ecauth/customer/register-verify.php',
     'html/mypage/ecauth_passkey.php' => 'HTML_REALDIR:mypage/ecauth_passkey.php',
+    'html/mypage/ecauth_passkey_setup.php' => 'HTML_REALDIR:mypage/ecauth_passkey_setup.php',
 
     // B2B パスキー登録 API（管理画面、管理者認証必須）
     'html/admin/ecauth/passkey.php' => 'ADMIN_HTML_REALDIR:ecauth/passkey.php',

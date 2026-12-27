@@ -54,12 +54,14 @@ return array(
     'data/class/helper/SC_Helper_EcAuthLogin2_FrontClient.php',
     'data/class/helper/SC_Helper_EcAuthLogin2_IdToken.php',
     'data/class/helper/SC_Helper_EcAuthLogin2_Jwks.php',
+    'data/class/helper/SC_Helper_EcAuthLogin2_PasskeySetupPrompt.php',
     'data/class/helper/SC_Helper_EcAuthLogin2_RateLimit.php',
 
     // フロント側ページクラス
     'data/class/pages/ecauth/LC_Page_EcAuthLogin2_Authorize.php',
     'data/class/pages/ecauth/LC_Page_EcAuthLogin2_Callback.php',
     'data/class/pages/ecauth/LC_Page_EcAuthLogin2_CustomerPasskey.php',
+    'data/class/pages/ecauth/LC_Page_EcAuthLogin2_CustomerPasskeySetup.php',
     'data/class/pages/ecauth/LC_Page_EcAuthLogin2_CustomerPasskeyApi.php',
     'data/class/pages/ecauth/LC_Page_EcAuthLogin2_PasskeyApi.php',
 
@@ -88,4 +90,5 @@ return array(
     'templates/front/plg_EcAuthLogin2_login_passkey.tpl',
     'templates/front/plg_EcAuthLogin2_mypage_passkey.tpl',
     'templates/front/plg_EcAuthLogin2_regist_passkey.tpl',
+    'templates/front/plg_EcAuthLogin2_setup_passkey.tpl',
 );
