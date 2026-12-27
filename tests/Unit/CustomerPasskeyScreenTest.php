@@ -65,6 +65,16 @@ class CustomerPasskeyScreenTest extends TestCase
         self::assertSame($source, $actual);
     }
 
+    /**
+     * @testWith ["<!DOCTYPE html>\n<title>店舗</title><p>本文"]
+     *           ["<HTML lang=\"ja\"><p>本文"]
+     *           ["<body class=\"a\"><p>本文</body>"]
+     */
+    public function testThemeMayOmitTags($source)
+    {
+        self::assertTrue(EcAuthLogin2::isScreen($source, 'site_frame.tpl'));
+    }
+
     public function mailSources()
     {
         return array(
