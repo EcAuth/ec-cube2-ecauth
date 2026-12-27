@@ -77,6 +77,7 @@ return array(
 
     // 同梱した @ecauth/auth-js（出どころは tools/auth-js.json）
     'html/plugin/ecauth-auth.umd.js' => 'PLUGIN_HTML_REALDIR:EcAuthLogin2/ecauth-auth.umd.js',
+    'html/plugin/ecauth-auth.css' => 'PLUGIN_HTML_REALDIR:EcAuthLogin2/ecauth-auth.css',
 
     // 管理画面プラグイン管理「設定」リンクは
     // PLUGIN_UPLOAD_REALDIR/<PLUGIN_CODE>/config.php （= プラグインルートの config.php）

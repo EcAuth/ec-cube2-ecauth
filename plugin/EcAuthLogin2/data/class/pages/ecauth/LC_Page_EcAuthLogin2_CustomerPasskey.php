@@ -33,6 +33,9 @@ class LC_Page_EcAuthLogin2_CustomerPasskey extends LC_Page_AbstractMypage_Ex
     /** @var string */
     public $ecauth_auth_js_url;
 
+    /** @var string 同梱した画面部品のスタイルシートの URL */
+    public $ecauth_auth_css_url;
+
     public function init()
     {
         // ページの配置（dtb_pagelayout）は、マイページの最初の画面のものを使う。プラグインの行を
@@ -79,6 +82,7 @@ class LC_Page_EcAuthLogin2_CustomerPasskey extends LC_Page_AbstractMypage_Ex
         $this->tpl_mainpage = PLUGIN_UPLOAD_REALDIR . 'EcAuthLogin2/templates/front/plg_EcAuthLogin2_mypage_passkey.tpl';
         $this->login_email = $customer['email'];
         $this->ecauth_auth_js_url = EcAuthLogin2::getAuthJsUrl();
+        $this->ecauth_auth_css_url = EcAuthLogin2::getAuthCssUrl();
         $this->passkeys = $this->formatDates($objPasskey->listPasskeys($customer));
         if (isset($_SESSION['ecauth_customer_passkey_notice'])) {
             $this->passkey_notice = $_SESSION['ecauth_customer_passkey_notice'];

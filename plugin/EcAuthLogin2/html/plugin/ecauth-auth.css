@@ -1,0 +1,396 @@
+/*
+ * @ecauth/auth-js の画面部品。
+ *
+ * 店舗のデザインを選ばないように、文字は継承し、色を決めるのは自前の背景を持つ部品だけにする。
+ * セレクタはクラス 1 つだけにする。要素セレクタでの指定には負けず、店舗がクラスを重ねれば上書きできる。
+ *
+ * 調整できる値（:root や body に書く）:
+ *   --ecauth-radius           角の丸み（既定 4px）
+ *   --ecauth-border-color     囲みと区切りの線（既定は明るい背景でも濃い背景でも見える灰色）
+ *   --ecauth-accent           塗りつぶしたボタンの背景（既定 #1f2328）
+ *   --ecauth-accent-contrast  塗りつぶしたボタンの文字（既定 #fff）
+ */
+
+.ecauth-ui {
+    box-sizing: border-box;
+    font: inherit;
+    line-height: 1.6;
+    color: inherit;
+    text-align: left;
+}
+
+/* テーマの display 指定に負けないようにする */
+.ecauth-ui[hidden],
+.ecauth-ui [hidden] {
+    display: none !important;
+}
+
+/* 広い欄に置いたときに、ボタンや入力欄が横いっぱいに伸びないようにする */
+.ecauth-ui-narrow {
+    box-sizing: border-box;
+    max-width: 420px;
+}
+.ecauth-ui-narrow--center {
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* 画面の端まで使うテーマ（スマートフォン用など）で、左右に余白を取る */
+.ecauth-ui-inset {
+    box-sizing: border-box;
+    padding-left: 12px;
+    padding-right: 12px;
+}
+
+.ecauth-ui-panel {
+    box-sizing: border-box;
+    max-width: 480px;
+    margin: 24px auto;
+    padding: 24px 20px;
+    border: 1px solid var(--ecauth-border-color, rgba(128, 128, 128, 0.55));
+    border-radius: var(--ecauth-radius, 4px);
+    text-align: center;
+}
+
+.ecauth-ui-title {
+    margin: 0 0 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 1.15em;
+    font-weight: bold;
+    line-height: 1.4;
+}
+
+.ecauth-ui-text {
+    margin: 0 0 16px;
+    color: inherit;
+}
+
+.ecauth-ui-hint {
+    margin: 8px 0 0;
+    color: inherit;
+    font-size: 0.85em;
+    opacity: 0.8;
+}
+
+.ecauth-ui-account {
+    margin: 0 0 16px;
+    color: inherit;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+/* ボタン。枠線だけで描き、店舗の主ボタンより目立たせない */
+.ecauth-ui-button {
+    display: inline-flex;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    margin: 0;
+    padding: 8px 16px;
+    border: 1px solid currentColor;
+    border-radius: var(--ecauth-radius, 4px);
+    background: transparent;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    font-weight: bold;
+    line-height: 1.4;
+    text-align: center;
+    text-decoration: none;
+    text-shadow: none;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.ecauth-ui-button:hover {
+    background: rgba(128, 128, 128, 0.15);
+    color: inherit;
+    text-decoration: none;
+}
+
+.ecauth-ui-button:focus-visible,
+.ecauth-ui-input:focus-visible,
+.ecauth-ui-link:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.ecauth-ui-button:disabled,
+.ecauth-ui-button[aria-disabled="true"] {
+    opacity: 0.65;
+    cursor: default;
+}
+
+.ecauth-ui-button--block {
+    display: flex;
+    width: 100%;
+}
+
+/* その画面でただ 1 つの主な操作にだけ使う */
+.ecauth-ui-button--primary,
+.ecauth-ui-button--primary:hover {
+    border-color: var(--ecauth-accent, #1f2328);
+    background: var(--ecauth-accent, #1f2328);
+    color: var(--ecauth-accent-contrast, #fff);
+}
+
+.ecauth-ui-button--primary:hover {
+    opacity: 0.88;
+}
+
+/* 濃い背景では、既定の塗りつぶしが背景に沈むので反転する。applyTone() が印を付ける */
+[data-ecauth-tone="light"] .ecauth-ui-button--primary,
+[data-ecauth-tone="light"] .ecauth-ui-button--primary:hover {
+    border-color: var(--ecauth-accent, #f2f2f2);
+    background: var(--ecauth-accent, #f2f2f2);
+    color: var(--ecauth-accent-contrast, #1f2328);
+}
+
+.ecauth-ui-button[aria-busy="true"]::before {
+    content: "";
+    box-sizing: border-box;
+    flex: none;
+    width: 1em;
+    height: 1em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: ecauth-ui-spin 0.8s linear infinite;
+}
+
+@keyframes ecauth-ui-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ecauth-ui-button[aria-busy="true"]::before {
+        animation-duration: 2.4s;
+    }
+}
+
+/* パスキーのアイコン。色は変えず、配布されている黒と白を、囲みの data-ecauth-tone で切り替える */
+.ecauth-ui-icon {
+    flex: none;
+    width: auto;
+    height: 1.5em;
+    margin: 0;
+    border: 0;
+}
+
+.ecauth-ui-icon[data-ecauth-tone] {
+    display: none;
+}
+
+[data-ecauth-tone="dark"] .ecauth-ui-icon[data-ecauth-tone="dark"],
+[data-ecauth-tone="light"] .ecauth-ui-icon[data-ecauth-tone="light"] {
+    display: inline-block;
+}
+
+.ecauth-ui-link {
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+}
+
+/* 「または」の区切り */
+.ecauth-ui-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 16px 0;
+    color: inherit;
+    font-size: 0.85em;
+}
+
+.ecauth-ui-divider::before,
+.ecauth-ui-divider::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--ecauth-border-color, rgba(128, 128, 128, 0.55));
+}
+
+/* 知らせ。背景と文字の色を組で持ち、店舗の背景色に関係なく読めるようにする */
+.ecauth-ui-notice {
+    display: flex;
+    box-sizing: border-box;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 12px 0;
+    padding: 10px 12px;
+    border: 1px solid #b6c2cf;
+    border-radius: var(--ecauth-radius, 4px);
+    background: #eef3f8;
+    color: #1f3a5f;
+    font-size: 0.95em;
+    font-weight: normal;
+    line-height: 1.6;
+    text-align: left;
+}
+
+.ecauth-ui-notice::before {
+    content: "i";
+    box-sizing: border-box;
+    flex: none;
+    width: 1.4em;
+    height: 1.4em;
+    margin-top: 0.1em;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    font-size: 0.85em;
+    font-weight: bold;
+    line-height: 1.2em;
+    text-align: center;
+}
+
+.ecauth-ui-notice--error {
+    border-color: #e5a59f;
+    background: #fdecea;
+    color: #8a1c13;
+}
+
+.ecauth-ui-notice--error::before {
+    content: "!";
+}
+
+.ecauth-ui-notice--success {
+    border-color: #9fcfa3;
+    background: #e8f5e9;
+    color: #1b5e20;
+}
+
+.ecauth-ui-notice--success::before {
+    content: "\2713";
+}
+
+/* 会員登録の選択肢 */
+.ecauth-ui-choice {
+    display: flex;
+    box-sizing: border-box;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 44px;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--ecauth-border-color, rgba(128, 128, 128, 0.55));
+    border-radius: var(--ecauth-radius, 4px);
+    color: inherit;
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.ecauth-ui-choice > input {
+    flex: none;
+    width: 1.2em;
+    height: 1.2em;
+    margin: 0.2em 0 0;
+}
+
+.ecauth-ui-label {
+    display: block;
+    margin: 0 0 4px;
+    color: inherit;
+    font: inherit;
+    font-weight: bold;
+}
+
+/* 16px 未満だと、iOS が入力のときに画面を拡大する */
+.ecauth-ui-input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    margin: 0 0 12px;
+    padding: 8px 10px;
+    border: 1px solid currentColor;
+    border-radius: var(--ecauth-radius, 4px);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: max(16px, 1em);
+}
+
+/* パスキーの一覧 */
+.ecauth-ui-list {
+    margin: 16px 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ecauth-ui-item {
+    display: flex;
+    box-sizing: border-box;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+    margin: 0 0 8px;
+    padding: 12px 16px;
+    border: 1px solid var(--ecauth-border-color, rgba(128, 128, 128, 0.55));
+    border-radius: var(--ecauth-radius, 4px);
+    list-style: none;
+}
+
+.ecauth-ui-item-body {
+    flex: 1 1 12em;
+    min-width: 0;
+}
+
+.ecauth-ui-item-name {
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+.ecauth-ui-item-meta {
+    font-size: 0.85em;
+    opacity: 0.8;
+}
+
+.ecauth-ui-confirm {
+    flex: 1 1 100%;
+}
+
+.ecauth-ui-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 8px 0 0;
+}
+
+/* 段階の表示 */
+.ecauth-ui-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+    counter-reset: ecauth-ui-step;
+    font-size: 0.9em;
+}
+
+.ecauth-ui-step {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-increment: ecauth-ui-step;
+    opacity: 0.65;
+}
+
+.ecauth-ui-step::before {
+    content: counter(ecauth-ui-step) ". ";
+}
+
+.ecauth-ui-step[aria-current="step"] {
+    font-weight: bold;
+    opacity: 1;
+}

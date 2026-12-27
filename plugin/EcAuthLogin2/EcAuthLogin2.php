@@ -62,12 +62,13 @@ class EcAuthLogin2
     public const PLACEHOLDER_FRONT_SETTINGS = '%%ECAUTH_FRONT_SETTINGS%%';
 
     /**
-     * 同梱した auth-js の版と、ファイルの SHA-256 の先頭 12 桁。
+     * 同梱した auth-js の版と、ファイルのハッシュの先頭 12 桁。
      *
      * 読み込む URL に付け、プラグインを更新したときにブラウザの古いキャッシュを使わせない。
+     * ハッシュは、tools/auth-js.json の files の sha256 を順につないだ文字列の SHA-256。
      * ファイルを差し替えたら、tools/auth-js.json と一緒に変える。
      */
-    public const AUTH_JS_VERSION = '0.2.0-150cfe799f4c';
+    public const AUTH_JS_VERSION = '0.3.0-f26018564e85';
 
     /** @var SC_Helper_EcAuthLogin2_CustomerEntry|null 会員登録と会員編集の画面でだけ入る */
     private $objCustomerEntry;
@@ -134,6 +135,16 @@ class EcAuthLogin2
     public static function getAuthJsUrl()
     {
         return PLUGIN_HTML_URLPATH.'EcAuthLogin2/ecauth-auth.umd.js?v='.self::AUTH_JS_VERSION;
+    }
+
+    /**
+     * 同梱した画面部品のスタイルシートの URL。
+     *
+     * @return string
+     */
+    public static function getAuthCssUrl()
+    {
+        return PLUGIN_HTML_URLPATH.'EcAuthLogin2/ecauth-auth.css?v='.self::AUTH_JS_VERSION;
     }
 
     public function __construct(array $arrSelfInfo)
@@ -475,6 +486,8 @@ class EcAuthLogin2
         if ($screen === 'entry') {
             if ($this->objCustomerEntry !== null && $this->objCustomerEntry->isSignupAvailable()) {
                 $source = $this->insertBeforeBodyEnd($source, self::renderFrontPart('entry', array(
+                    'authJsUrl' => self::getAuthJsUrl(),
+                    'authCssUrl' => self::getAuthCssUrl(),
                     'checked' => $this->objCustomerEntry->isSignup(),
                 )));
             }
@@ -486,6 +499,7 @@ class EcAuthLogin2
             if ($token !== null) {
                 $source = $this->insertBeforeBodyEnd($source, self::renderFrontPart('regist', array(
                     'authJsUrl' => self::getAuthJsUrl(),
+                    'authCssUrl' => self::getAuthCssUrl(),
                     'optionsUrl' => ROOT_URLPATH . 'ecauth/customer/entry-options.php',
                     'verifyUrl' => ROOT_URLPATH . 'ecauth/customer/entry-verify.php',
                     'csrfToken' => $token,
@@ -507,6 +521,7 @@ class EcAuthLogin2
 
         $source = $this->insertBeforeBodyEnd($source, self::renderFrontPart('login', array(
             'authJsUrl' => self::getAuthJsUrl(),
+            'authCssUrl' => self::getAuthCssUrl(),
             'optionsUrl' => ROOT_URLPATH . 'ecauth/customer/login-options.php?screen=' . $screen,
             'verifyUrl' => ROOT_URLPATH . 'ecauth/customer/login-verify.php',
             'csrfToken' => (string) SC_Helper_Session_Ex::getToken(),

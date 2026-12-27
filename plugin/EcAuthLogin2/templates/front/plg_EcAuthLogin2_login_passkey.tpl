@@ -1,25 +1,16 @@
-<style>
-    #ecauth-customer-login { margin: 16px 0 0; text-align: center; }
-    #ecauth-customer-login[hidden], #ecauth-customer-login [hidden], #ecauth-customer-login-message[hidden] { display: none !important; }
-    #ecauth-customer-login-button {
-        box-sizing: border-box; width: 100%; max-width: 360px; padding: 12px 16px; border: 1px solid #888; border-radius: 4px;
-        background: #fff; color: #333; font-size: 16px; font-weight: bold; line-height: 1.4; cursor: pointer;
-    }
-    #ecauth-customer-login-button:hover { background: #f5f5f5; }
-    #ecauth-customer-login-button:disabled { opacity: .6; cursor: default; }
-    #ecauth-customer-login p, #ecauth-customer-login-message { margin: 8px 0 0; font-size: 12px; line-height: 1.6; }
-    #ecauth-customer-login-message { color: #c0392b; font-size: 14px; }
-</style>
-<div id="ecauth-customer-login" hidden>
-    <button type="button" id="ecauth-customer-login-button" class="data-role-none" data-role="none">パスキーでログイン</button>
-    <p>パスキーは、ログイン後にマイページの「パスキー」から登録できます。</p>
+<div id="ecauth-customer-login" class="ecauth-ui ecauth-ui-narrow ecauth-ui-narrow--center" hidden>
+    <div class="ecauth-ui-divider">または</div>
+    <button type="button" id="ecauth-customer-login-button" class="ecauth-ui-button ecauth-ui-button--block data-role-none" data-role="none">パスキーでログイン</button>
+    <div id="ecauth-customer-login-hint" class="ecauth-ui-hint">パスキーは、ログイン後にマイページの「パスキー」から登録できます。</div>
 </div>
-<p id="ecauth-customer-login-message" role="alert" hidden></p>
+<div id="ecauth-customer-login-status" class="ecauth-ui ecauth-ui-narrow ecauth-ui-narrow--center">
+    <div id="ecauth-customer-login-message" class="ecauth-ui-notice ecauth-ui-notice--error" role="alert" hidden></div>
+</div>
 <script>
 (function () {
+    // 見た目は同梱した ecauth-auth.css の部品で組む。色や寸法をここに書かない。
     var SETTINGS = %%ECAUTH_FRONT_SETTINGS%%;
     var MESSAGES = {
-        processing: '認証しています',
         error: 'パスキーでログインできませんでした。もう一度お試しいただくか、パスワードでログインしてください。',
         cancelled: 'パスキーでのログインを中止しました。パスキーをまだ登録していない場合は、パスワードでログインしてください。',
         unknown_credential: 'このパスキーは登録されていません。パスワードでログインしてから、マイページで登録し直してください。',
@@ -27,7 +18,9 @@
         too_many_requests: '操作の回数が多すぎます。しばらく待ってからお試しください。',
         payment_required: '現在、新しいパスキーのご利用を受け付けていません。パスワードでログインしてください。'
     };
+    var PROCESSING = '認証しています';
     var container = document.getElementById('ecauth-customer-login');
+    var status = document.getElementById('ecauth-customer-login-status');
     var button = document.getElementById('ecauth-customer-login-button');
     var message = document.getElementById('ecauth-customer-login-message');
 
@@ -37,81 +30,71 @@
     }
     container.setAttribute('data-ready', '1');
 
-    // ヘッダーやブロックにも login_email を持つフォームがあるので、本文のフォームを先に探す
-    var input = document.querySelector('input[name="login_email"]');
-    var form = document.getElementById('login_mypage') || document.getElementById('member_form') || (input && input.form);
-    var submit = form && form.querySelector('input[type="image"], input[type="submit"], button[type="submit"]');
-    if (submit) {
-        var area = submit.parentNode;
+    var link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = SETTINGS.authCssUrl;
+    document.head.appendChild(link);
+
+    // auth-js を読み込めなくても、ログインに失敗したことは伝える
+    if (SETTINGS.hasError) {
+        message.textContent = MESSAGES.error;
+        message.hidden = false;
+    }
+
+    var script = document.createElement('script');
+    script.src = SETTINGS.authJsUrl;
+    script.onload = start;
+    document.head.appendChild(script);
+
+    function start() {
+        var ui = EcAuth.ui;
+
+        // 店舗がテンプレートに置いた目印があればそこへ、無ければログインボタンの下へ移す。
+        // ヘッダーやブロックにも login_email を持つフォームがあるので、本文のフォームを先に探す
+        var input = document.querySelector('input[name="login_email"]');
+        var form = document.getElementById('login_mypage') || document.getElementById('member_form') || (input && input.form);
+        var submit = form && form.querySelector('input[type="image"], input[type="submit"], button[type="submit"]');
+        var area = submit ? submit.parentNode : null;
         for (var node = area; node && node !== form; node = node.parentNode) {
             if (/(^|\s)btn_area(\s|$)/.test(node.className)) {
                 area = node;
                 break;
             }
         }
-        area.appendChild(container);
-        area.appendChild(message);
-    }
+        ui.place(container, { slot: 'login', anchors: [{ target: area, position: 'append' }] });
+        ui.place(status, { anchors: [{ target: container }] });
+        ui.applyTone(status);
 
-    if (SETTINGS.hasError) {
-        show(MESSAGES.error);
-    }
-    if (location.protocol !== 'https:' || typeof window.PublicKeyCredential === 'undefined') {
-        return;
-    }
-
-    var script = document.createElement('script');
-    script.src = SETTINGS.authJsUrl;
-    script.onload = function () {
+        if (!ui.isSupported()) {
+            return;
+        }
+        ui.applyTone(container);
         container.hidden = false;
-    };
-    document.head.appendChild(script);
 
-    var label = button.textContent;
-
-    // ブラウザの「戻る」で開き直したときに、押せないまま残さない
-    window.addEventListener('pageshow', reset);
-
-    button.addEventListener('click', function () {
-        button.disabled = true;
-        button.textContent = MESSAGES.processing;
-        message.hidden = true;
-
-        EcAuth.webauthn.authenticate({
-            optionsUrl: SETTINGS.optionsUrl,
-            verifyUrl: SETTINGS.verifyUrl,
-            csrfToken: SETTINGS.csrfToken
-        }).then(function (result) {
-            window.location.href = result.redirect_url;
-        }).catch(function (error) {
-            reset();
-            if (error.name === 'NotAllowedError') {
-                show(MESSAGES.cancelled);
-            } else if (error.code === 'unknown_credential') {
-                // EcAuth に無いパスキーだけを、端末の候補から外してもらう
-                EcAuth.webauthn.signalUnknownCredential({ rpId: error.rpId, credentialId: error.credentialId });
-                show(MESSAGES.unknown_credential);
-            } else if (error.code === 'b2b_credential') {
-                show(MESSAGES.b2b_credential);
-            } else if (error.status === 429) {
-                show(MESSAGES.too_many_requests);
-            } else if (error.status === 402) {
-                show(MESSAGES.payment_required);
-            } else {
-                console.error('Passkey login failed:', error);
-                show(MESSAGES.error);
-            }
+        // ブラウザの「戻る」で開き直したときに、押せないまま残さない
+        window.addEventListener('pageshow', function () {
+            ui.setBusy(button, false);
         });
-    });
 
-    function reset() {
-        button.disabled = false;
-        button.textContent = label;
-    }
+        button.addEventListener('click', function () {
+            ui.setBusy(button, true, PROCESSING);
+            ui.hideNotice(message);
 
-    function show(text) {
-        message.textContent = text;
-        message.hidden = false;
+            EcAuth.webauthn.authenticate({
+                optionsUrl: SETTINGS.optionsUrl,
+                verifyUrl: SETTINGS.verifyUrl,
+                csrfToken: SETTINGS.csrfToken
+            }).then(function (result) {
+                window.location.href = result.redirect_url;
+            }).catch(function (error) {
+                ui.setBusy(button, false);
+                if (error.code === 'unknown_credential') {
+                    // EcAuth に無いパスキーだけを、端末の候補から外してもらう
+                    EcAuth.webauthn.signalUnknownCredential({ rpId: error.rpId, credentialId: error.credentialId });
+                }
+                ui.showNotice(message, 'error', ui.describeError(error, MESSAGES));
+            });
+        });
     }
 })();
 </script>
