@@ -201,19 +201,20 @@
     display: none;
 }
 
-[data-ecauth-tone="dark"] .ecauth-ui-icon[data-ecauth-tone="dark"],
-[data-ecauth-tone="light"] .ecauth-ui-icon[data-ecauth-tone="light"] {
+/* 印を持つ祖先の条件は :where() に入れる。詳細度を上げると、店舗がアイコンの表示を上書きできない */
+:where([data-ecauth-tone="dark"]) .ecauth-ui-icon[data-ecauth-tone="dark"],
+:where([data-ecauth-tone="light"]) .ecauth-ui-icon[data-ecauth-tone="light"] {
     display: inline-block;
 }
 
 /* 塗りつぶしたボタンの中では、囲みではなくボタンの塗りに合わせる。applyTone() がボタンにも印を付ける */
-.ecauth-ui-button--primary[data-ecauth-tone="dark"] .ecauth-ui-icon[data-ecauth-tone="light"],
-.ecauth-ui-button--primary[data-ecauth-tone="light"] .ecauth-ui-icon[data-ecauth-tone="dark"] {
+:where(.ecauth-ui-button--primary[data-ecauth-tone="dark"]) .ecauth-ui-icon[data-ecauth-tone="light"],
+:where(.ecauth-ui-button--primary[data-ecauth-tone="light"]) .ecauth-ui-icon[data-ecauth-tone="dark"] {
     display: none;
 }
 
-.ecauth-ui-button--primary[data-ecauth-tone="dark"] .ecauth-ui-icon[data-ecauth-tone="dark"],
-.ecauth-ui-button--primary[data-ecauth-tone="light"] .ecauth-ui-icon[data-ecauth-tone="light"] {
+:where(.ecauth-ui-button--primary[data-ecauth-tone="dark"]) .ecauth-ui-icon[data-ecauth-tone="dark"],
+:where(.ecauth-ui-button--primary[data-ecauth-tone="light"]) .ecauth-ui-icon[data-ecauth-tone="light"] {
     display: inline-block;
 }
 

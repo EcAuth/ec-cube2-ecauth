@@ -1,17 +1,17 @@
 {
     "package": "@ecauth/auth-js",
     "version": "0.3.0",
-    "commit": "c004daf",
+    "commit": "7378293",
     "files": [
         {
             "file": "plugin/EcAuthLogin2/html/plugin/ecauth-auth.umd.js",
             "dist": "ecauth-auth.umd.js",
-            "sha256": "b7bf81382c01080e6f61236bf58f02a9c98b0faee8f2e2621b9b872880ca1ffb"
+            "sha256": "7db61bf8c1482e80f88033889f82a563d663c7c6f5fb85efb654c8e7e37668be"
         },
         {
             "file": "plugin/EcAuthLogin2/html/plugin/ecauth-auth.css",
             "dist": "ecauth-auth.css",
-            "sha256": "77ab46492baf7c647d55613e3347c2d38ef2dddd8b36a004ad4036f6a656ec50"
+            "sha256": "7f4459796b392e72dbceb09e0c20674819711d9e8f4086f1d07fbe743c3bd05b"
         }
     ]
 }
