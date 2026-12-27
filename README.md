@@ -153,7 +153,7 @@ ec-cube2-ecauth/
 │   │   └── admin/ecauth/                               # 管理画面 URL（/admin/ecauth/*.php）
 │   │       ├── passkey.php
 │   │       └── api/{verify-password,register-options,register-verify}.php
-│   ├── html/plugin/ecauth-auth.umd.js                  # 同梱した auth-js（/plugin/EcAuthLogin2/ に配置）
+│   ├── html/plugin/ecauth-auth.{umd.js,css}            # 同梱した auth-js（/plugin/EcAuthLogin2/ に配置）
 │   ├── templates/
 │   │   ├── admin/plg_EcAuthLogin2_admin_*.tpl          # 管理画面テンプレート
 │   │   └── front/plg_EcAuthLogin2_*.tpl                # 店舗の画面のテンプレート

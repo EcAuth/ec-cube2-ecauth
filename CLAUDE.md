@@ -107,15 +107,35 @@ require** して配置する。`plugin_info.php` の `$PLUGIN_VERSION` を上げ
 
 ### 同梱した auth-js を差し替えるとき
 
-CDN ではなく `html/plugin/ecauth-auth.umd.js` を配置して読む。差し替えるときは次の 3 つを揃える
+CDN ではなく `html/plugin/` のファイルを配置して読む。差し替えるときは次の 4 つを揃える
 （`BundledAuthJsTest` が食い違いを検出する）。
 
 1. `plugin/EcAuthLogin2/html/plugin/ecauth-auth.umd.js`
-2. `tools/auth-js.json` の `version` と `sha256`
-3. `EcAuthLogin2::AUTH_JS_VERSION`（`{version}-{sha256 の先頭 12 桁}`。URL に付けて古いキャッシュを避ける）
+2. `plugin/EcAuthLogin2/html/plugin/ecauth-auth.css`（0.3.0 から）
+3. `tools/auth-js.json`（版、元のコミット、ファイルごとの SHA-256）
+4. `EcAuthLogin2::AUTH_JS_VERSION`（`{version}-{ハッシュの先頭 12 桁}`。URL に付けて古いキャッシュを避ける。
+   ハッシュは `auth-js.json` の `files` の SHA-256 を順につないだ文字列の SHA-256）
 
 リリース時に `tools/verify-auth-js.sh` が npm の公開版と一致するかを確かめるので、
 **auth-js を先に npm へ公開する**。
+
+### 店舗の画面の見た目は、auth-js の部品だけで組む
+
+店舗のデザインは店ごとに違う。`templates/front/` には色や寸法を書かず（`style` 属性と `<style>` は
+`BundledAuthJsTest` が落とす）、`ecauth-auth.css` のクラス（`ecauth-ui-*`）と `EcAuth.ui` で組む。
+部品の一覧と決まりは auth-js の README と CLAUDE.md にある。4 系プラグインと同じ見た目になる。
+
+- 文章は `<p>` ではなく `<div>` に、見出しは `role="heading"` を付けた `<div>` に入れる。
+  本体テーマの `p` / `h3` への指定（背景や枠）を受けないため
+- ボタン・入力欄・リンク・一覧には `data-role="none"` を付ける。スマートフォンのテンプレートの
+  jQuery Mobile が、付いていない要素を自分の部品に作り替える
+- 部品の囲み（`.ecauth-ui`）ごとに `EcAuth.ui.applyTone()` を呼ぶ。継承した文字色が背景に対して
+  読めない店舗で、読める色に替える
+- 差し込む部品（ログイン・会員登録・登録完了）は、スタイルシートと auth-js を JavaScript で読み込む。
+  URL は `%%ECAUTH_FRONT_SETTINGS%%` の `authCssUrl` / `authJsUrl` で渡す
+- 要素の ID は EcAuth リポジトリのプラグイン結合 E2E が使っている。変えるときは E2E も直す
+- 店舗がテンプレートに `<div data-ecauth-slot="login"></div>`（会員登録の完了画面は `entry-complete`）を
+  置けば、そこに出る
 
 ### logo.png
 

@@ -4,98 +4,93 @@
  *
  * 見出しとナビの囲み方だけが端末で違う。本体の mypage/refusal.tpl に合わせている。
  *}-->
-<style>
-    .ecauth-passkey [hidden] { display: none !important; }
-    .ecauth-passkey { font-size: 14px; line-height: 1.6; }
-    .ecauth-passkey p { margin: 0 0 16px; }
-    .ecauth-passkey h4 { margin: 0 0 8px; font-size: 16px; font-weight: bold; }
-    .ecauth-passkey-error { color: #c0392b; }
-    .ecauth-passkey-list { margin: 24px 0; padding: 0; border-top: 1px solid #ccc; list-style: none; }
-    .ecauth-passkey-list li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 0; border-bottom: 1px solid #ccc; }
-    .ecauth-passkey-name { font-weight: bold; }
-    .ecauth-passkey-date { font-size: 12px; }
-    .ecauth-passkey-form { max-width: 420px; margin-top: 24px; }
-    .ecauth-passkey button { box-sizing: border-box; padding: 8px 16px; border: 1px solid #888; border-radius: 4px; background: #fff; color: #333; font-size: 14px; line-height: 1.4; cursor: pointer; }
-    .ecauth-passkey button:hover { background: #f5f5f5; }
-    .ecauth-passkey button:disabled { opacity: .6; cursor: default; }
-    .ecauth-passkey .ecauth-passkey-wide { display: block; width: 100%; margin-bottom: 24px; padding: 12px 16px; font-size: 16px; font-weight: bold; }
-    .ecauth-passkey-form label { display: block; }
-    .ecauth-passkey-form input[type="password"] { box-sizing: border-box; width: 100%; margin: 4px 0 12px; padding: 10px; border: 1px solid #888; border-radius: 4px; font-size: 16px; }
-</style>
+<!--{* 見た目は同梱した ecauth-auth.css の部品で組む。色や寸法をここに書かない。 *}-->
+<link rel="stylesheet" href="<!--{$ecauth_auth_css_url|h}-->" />
 
 <!--{if $is_smartphone}-->
 <section id="mypagecolumn">
     <h2 class="title"><!--{$tpl_title|h}--></h2>
     <!--{include file=$tpl_navi}-->
     <h3 class="title_mypage"><!--{$tpl_subtitle|h}--></h3>
-    <div class="ecauth-passkey" style="padding: 0 10px;">
+    <div id="ecauth-passkey" class="ecauth-passkey ecauth-ui ecauth-ui-inset">
 <!--{else}-->
 <div id="mypagecolumn">
     <h2 class="title"><!--{$tpl_title|h}--></h2>
     <!--{include file=$tpl_navi}-->
     <div id="mycontents_area">
         <h3><!--{$tpl_subtitle|h}--></h3>
-        <div class="ecauth-passkey">
+        <div id="ecauth-passkey" class="ecauth-passkey ecauth-ui">
 <!--{/if}-->
 
 <!--{if $passkey_notice == 'added'}-->
-    <p id="ecauth-passkey-success" role="status" style="font-weight: bold;">パスキーを追加しました。</p>
+    <div id="ecauth-passkey-success" class="ecauth-ui-notice ecauth-ui-notice--success" role="status">パスキーを追加しました。</div>
 <!--{elseif $passkey_notice == 'deleted'}-->
-    <p id="ecauth-passkey-success" role="status" style="font-weight: bold;">パスキーを削除しました。</p>
+    <div id="ecauth-passkey-success" class="ecauth-ui-notice ecauth-ui-notice--success" role="status">パスキーを削除しました。</div>
 <!--{elseif $passkey_notice == 'delete_failed'}-->
-    <p class="ecauth-passkey-error" role="alert">パスキーを削除できませんでした。時間をおいてお試しください。</p>
+    <div class="ecauth-ui-notice ecauth-ui-notice--error" role="alert">パスキーを削除できませんでした。時間をおいてお試しください。</div>
 <!--{/if}-->
 
-    <p>パスキーを登録すると、指紋・顔認証や端末の画面ロックでログインできます。パスワードの入力は要りません。</p>
+    <div class="ecauth-ui-text">パスキーを登録すると、指紋・顔認証や端末の画面ロックでログインできます。パスワードの入力は要りません。</div>
 
 <!--{if $passkeys === null}-->
-    <p class="ecauth-passkey-error">パスキーの一覧を取得できませんでした。時間をおいて開き直してください。</p>
+    <div class="ecauth-ui-notice ecauth-ui-notice--error">パスキーの一覧を取得できませんでした。時間をおいて開き直してください。</div>
 <!--{elseif !$passkeys}-->
-    <p>登録済みのパスキーはありません。</p>
+    <div class="ecauth-ui-text">登録済みのパスキーはありません。</div>
 <!--{else}-->
-    <ul class="ecauth-passkey-list">
+    <ul class="ecauth-passkey-list ecauth-ui-list" data-role="none">
     <!--{foreach from=$passkeys item=passkey}-->
-        <li>
-            <div>
-                <div class="ecauth-passkey-name"><!--{$passkey.device_name|default:'名前のないパスキー'|h}--></div>
-                <div class="ecauth-passkey-date">登録: <!--{$passkey.created_at|h}--></div>
-                <div class="ecauth-passkey-date"><!--{if $passkey.last_used_at}-->最後に使った日時: <!--{$passkey.last_used_at|h}--><!--{else}-->まだ使っていません<!--{/if}--></div>
+        <li class="ecauth-ui-item">
+            <div class="ecauth-ui-item-body">
+                <div class="ecauth-ui-item-name"><!--{$passkey.device_name|default:'名前のないパスキー'|h}--></div>
+                <div class="ecauth-ui-item-meta">登録: <!--{$passkey.created_at|h}--></div>
+                <div class="ecauth-ui-item-meta"><!--{if $passkey.last_used_at}-->最後に使った日時: <!--{$passkey.last_used_at|h}--><!--{else}-->まだ使っていません<!--{/if}--></div>
             </div>
             <form method="post" class="ecauth-passkey-delete" action="<!--{$smarty.const.ROOT_URLPATH}-->mypage/ecauth_passkey.php" data-ajax="false">
                 <input type="hidden" name="<!--{$smarty.const.TRANSACTION_ID_NAME}-->" value="<!--{$transactionid|h}-->" />
                 <input type="hidden" name="mode" value="delete" />
                 <input type="hidden" name="credential_id" value="<!--{$passkey.credential_id|h}-->" />
-                <button type="submit" class="data-role-none" data-role="none">削除</button>
+                <button type="submit" class="ecauth-ui-button data-role-none" data-role="none">削除</button>
             </form>
+            <div class="ecauth-ui-confirm" role="group" aria-label="削除" hidden>
+                <div>このパスキーを削除しますか？削除すると、このパスキーではログインできなくなります。</div>
+                <div class="ecauth-ui-actions">
+                    <button type="button" class="ecauth-ui-button data-role-none" data-role="none" data-ecauth-confirm>削除する</button>
+                    <button type="button" class="ecauth-ui-button data-role-none" data-role="none" data-ecauth-cancel>やめる</button>
+                </div>
+            </div>
         </li>
     <!--{/foreach}-->
     </ul>
 <!--{/if}-->
 
-    <div class="ecauth-passkey-form">
-        <button type="button" id="ecauth-passkey-add" class="ecauth-passkey-wide data-role-none" data-role="none" hidden>パスキーを追加</button>
+    <div class="ecauth-ui-narrow">
+    <button type="button" id="ecauth-passkey-add" class="ecauth-ui-button ecauth-ui-button--block data-role-none" data-role="none" hidden>パスキーを追加</button>
 
-        <div id="ecauth-passkey-reauth" hidden>
-            <h4>ご本人の確認</h4>
-            <p>パスキーを追加する前に、ご本人であることを確認します。</p>
-            <!--{if $passkeys}-->
-            <button type="button" id="ecauth-passkey-reauth-button" class="ecauth-passkey-wide data-role-none" data-role="none">登録済みのパスキーで確認</button>
-            <!--{/if}-->
-            <form id="ecauth-passkey-password-form" data-ajax="false">
-                <input type="text" value="<!--{$login_email|h}-->" autocomplete="username" readonly="readonly" class="data-role-none" data-role="none" style="display: none;" />
-                <label for="ecauth-passkey-password">パスワード</label>
-                <input type="password" id="ecauth-passkey-password" autocomplete="current-password" required="required" class="data-role-none" data-role="none" />
-                <button type="submit" class="data-role-none" data-role="none">パスワードで確認</button>
-            </form>
-        </div>
+    <ol id="ecauth-passkey-steps" class="ecauth-ui-steps" data-role="none" hidden>
+        <li class="ecauth-ui-step">ご本人の確認</li>
+        <li class="ecauth-ui-step">パスキーの作成</li>
+    </ol>
 
-        <div id="ecauth-passkey-create" hidden>
-            <h4>パスキーの作成</h4>
-            <p>ご本人の確認ができました。この端末の案内に沿って、パスキーを作成してください。</p>
-            <button type="button" id="ecauth-passkey-create-button" class="ecauth-passkey-wide data-role-none" data-role="none">パスキーを作成</button>
-        </div>
+    <div id="ecauth-passkey-reauth" hidden>
+        <div class="ecauth-ui-text">パスキーを追加する前に、ご本人であることを確認します。</div>
+        <!--{if $passkeys}-->
+        <button type="button" id="ecauth-passkey-reauth-button" class="ecauth-ui-button ecauth-ui-button--block data-role-none" data-role="none">登録済みのパスキーで確認</button>
+        <div class="ecauth-ui-divider">または</div>
+        <!--{/if}-->
+        <form id="ecauth-passkey-password-form" data-ajax="false">
+            <input type="hidden" value="<!--{$login_email|h}-->" autocomplete="username" />
+            <label class="ecauth-ui-label" for="ecauth-passkey-password">パスワード</label>
+            <input type="password" id="ecauth-passkey-password" autocomplete="current-password" required="required" class="ecauth-ui-input data-role-none" data-role="none" />
+            <button type="submit" class="ecauth-ui-button ecauth-ui-button--block data-role-none" data-role="none">パスワードで確認</button>
+        </form>
+    </div>
 
-        <p id="ecauth-passkey-message" class="ecauth-passkey-error" role="alert" style="margin-top: 16px;" hidden></p>
+    <div id="ecauth-passkey-create" hidden>
+        <div class="ecauth-ui-text">ご本人の確認ができました。この端末の案内に沿って、パスキーを作成してください。</div>
+        <button type="button" id="ecauth-passkey-create-button" class="ecauth-ui-button ecauth-ui-button--block data-role-none" data-role="none">パスキーを作成</button>
+    </div>
+
+    <div id="ecauth-passkey-message" role="alert" hidden></div>
     </div>
 
 <!--{if $is_smartphone}-->
@@ -115,8 +110,9 @@
     var API_URL = '<!--{$smarty.const.ROOT_URLPATH}-->ecauth/customer/';
     var CSRF_TOKEN = '<!--{$transactionid|h}-->';
     var NOT_YOURS = 'ログイン中の会員のパスキーではないため、確認できませんでした。';
+    var NOT_SUPPORTED = 'このブラウザではパスキーを追加できません。パスキーに対応したブラウザで開いてください。';
+    var PROCESSING = '処理しています';
     var MESSAGES = {
-        not_supported: 'このブラウザではパスキーを追加できません。パスキーに対応したブラウザで開いてください。',
         cancelled: '操作を中止しました。もう一度お試しください。',
         too_many_requests: '操作の回数が多すぎます。しばらく待ってからお試しください。',
         payment_required: '現在、新しいパスキーのご利用を受け付けていません。パスワードでログインしてください。',
@@ -137,6 +133,8 @@
     }
     addButton.setAttribute('data-ready', '1');
 
+    var root = document.getElementById('ecauth-passkey');
+    var steps = document.getElementById('ecauth-passkey-steps');
     var reauthStep = document.getElementById('ecauth-passkey-reauth');
     var createStep = document.getElementById('ecauth-passkey-create');
     var passwordForm = document.getElementById('ecauth-passkey-password-form');
@@ -145,16 +143,37 @@
     var createButton = document.getElementById('ecauth-passkey-create-button');
     var message = document.getElementById('ecauth-passkey-message');
 
+    // 同梱した auth-js を読み込めなかったときは、一覧だけを見せる
+    if (!window.EcAuth) {
+        message.className = 'ecauth-ui-notice ecauth-ui-notice--error';
+        message.textContent = MESSAGES.error;
+        message.hidden = false;
+
+        return;
+    }
+    var ui = EcAuth.ui;
+    ui.applyTone(root);
+
+    // 削除は、その行の中で確かめてから送る
     Array.prototype.forEach.call(document.querySelectorAll('.ecauth-passkey-delete'), function (form) {
+        var confirmed = false;
         form.addEventListener('submit', function (event) {
-            if (!window.confirm('このパスキーを削除しますか？削除すると、このパスキーではログインできなくなります。')) {
-                event.preventDefault();
+            if (confirmed) {
+                return;
             }
+            event.preventDefault();
+            ui.confirm(form.parentNode.querySelector('.ecauth-ui-confirm')).then(function (answer) {
+                if (answer) {
+                    confirmed = true;
+                    form.submit();
+                }
+            });
         });
     });
 
-    if (location.protocol !== 'https:' || typeof window.PublicKeyCredential === 'undefined' || !window.EcAuth) {
-        show(MESSAGES.not_supported);
+    if (!ui.isSupported()) {
+        // 利用者の操作の失敗ではないので、エラーの色にしない
+        ui.showNotice(message, 'info', NOT_SUPPORTED);
 
         return;
     }
@@ -214,49 +233,31 @@
     });
 
     function run(button, action) {
-        button.disabled = true;
-        message.hidden = true;
+        ui.setBusy(button, true, PROCESSING);
+        ui.hideNotice(message);
         action().catch(function (error) {
             if (error.code === 'reauthentication_required') {
                 showStep(reauthStep);
             }
-            show(describe(error));
+            ui.showNotice(message, 'error', ui.describeError(error, MESSAGES));
         }).then(function () {
-            button.disabled = false;
+            ui.setBusy(button, false);
         });
-    }
-
-    function describe(error) {
-        if (error.name === 'NotAllowedError') {
-            return MESSAGES.cancelled;
-        }
-        if (error.name === 'InvalidStateError') {
-            return MESSAGES.already_registered;
-        }
-        if (error.status === 429) {
-            return MESSAGES.too_many_requests;
-        }
-        if (error.status === 402) {
-            return MESSAGES.payment_required;
-        }
-        if (error.code && Object.prototype.hasOwnProperty.call(MESSAGES, error.code)) {
-            return MESSAGES[error.code];
-        }
-        console.error('Passkey operation failed:', error);
-
-        return MESSAGES.error;
     }
 
     function showStep(step) {
         addButton.hidden = true;
+        steps.hidden = false;
         reauthStep.hidden = step !== reauthStep;
         createStep.hidden = step !== createStep;
-        message.hidden = true;
-    }
-
-    function show(text) {
-        message.textContent = text;
-        message.hidden = false;
+        [reauthStep, createStep].forEach(function (element, index) {
+            if (element === step) {
+                steps.children[index].setAttribute('aria-current', 'step');
+            } else {
+                steps.children[index].removeAttribute('aria-current');
+            }
+        });
+        ui.hideNotice(message);
     }
 })();
 </script>

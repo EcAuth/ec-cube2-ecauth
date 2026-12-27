@@ -1,12 +1,18 @@
-<div id="ecauth-entry-passkey" hidden>
-    <label><input type="checkbox" id="ecauth-entry-passkey-signup" name="ecauth_passkey_signup" value="1" class="data-role-none" data-role="none" /> パスワードを決めずに、パスキーで登録する</label>
-    <p style="margin: 8px 0 0; font-size: 12px; line-height: 1.6;">指紋・顔認証や端末の画面ロックでログインします。お送りする確認メールのリンクを開いた後に、パスキーを作成します。</p>
+<div id="ecauth-entry-passkey" class="ecauth-ui" hidden>
+    <label class="ecauth-ui-choice">
+        <input type="checkbox" id="ecauth-entry-passkey-signup" name="ecauth_passkey_signup" value="1" class="data-role-none" data-role="none" />
+        <span>パスワードを決めずに、パスキーで登録する</span>
+    </label>
+    <div class="ecauth-ui-hint">指紋・顔認証や端末の画面ロックでログインします。お送りする確認メールのリンクを開いた後に、パスキーを作成します。</div>
+    <div id="ecauth-entry-passkey-note" class="ecauth-ui-notice" role="status" hidden>パスワードは設定しません。ログインにはパスキーを使います。</div>
 </div>
 <script>
 (function () {
+    // 見た目は同梱した ecauth-auth.css の部品で組む。色や寸法をここに書かない。
     var SETTINGS = %%ECAUTH_FRONT_SETTINGS%%;
     var container = document.getElementById('ecauth-entry-passkey');
     var checkbox = document.getElementById('ecauth-entry-passkey-signup');
+    var note = document.getElementById('ecauth-entry-passkey-note');
 
     // スマートフォン用のテンプレートの jQuery Mobile が、スクリプトをもう一度実行することがある
     if (container.getAttribute('data-ready')) {
@@ -39,6 +45,11 @@
         return;
     }
 
+    var link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = SETTINGS.authCssUrl;
+    document.head.appendChild(link);
+
     // 選んでからパスワードを入力するかが決まるので、パスワード欄の前に置く
     var isTable = rows[0].tagName === 'TR';
     var title = document.createElement(isTable ? 'th' : 'dt');
@@ -57,6 +68,14 @@
     }
     container.hidden = false;
 
+    // 文字色が背景に対して読めない店舗では、読める色に替える。読み込めなくても欄は使える
+    var script = document.createElement('script');
+    script.src = SETTINGS.authJsUrl;
+    script.onload = function () {
+        EcAuth.ui.applyTone(container);
+    };
+    document.head.appendChild(script);
+
     checkbox.checked = SETTINGS.checked;
     checkbox.addEventListener('change', toggle);
     // ブラウザの「戻る」で開き直すと、チェックの状態だけが後から戻る
@@ -65,11 +84,13 @@
 
     function toggle() {
         rows.forEach(function (row) {
-            row.style.display = checkbox.checked ? 'none' : '';
+            row.hidden = checkbox.checked;
         });
         for (var i = 0; i < inputs.length; i++) {
             inputs[i].disabled = checkbox.checked;
         }
+        // パスワード欄が消えた理由を、消えた場所の近くで伝える
+        note.hidden = !checkbox.checked;
     }
 })();
 </script>
