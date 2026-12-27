@@ -35,6 +35,7 @@ const RP_ID = process.env.RP_ID || 'localhost';
 // テスト側も同じ解決順にしておく（CI では環境変数未設定なので既定値が使われる）。
 const SIGNUP_URL = process.env.ECAUTH_SIGNUP_URL || 'https://ec-auth.io/signup/';
 const MYPAGE_URL = process.env.ECAUTH_MYPAGE_URL || 'https://ec-auth.io/mypage/';
+const GUIDE_URL = process.env.ECAUTH_GUIDE_URL || 'https://ec-auth.io/guide/';
 
 test.describe.serial('E2E: B2Bパスキー登録からログイン完了までのフロー', () => {
   test.skip(
@@ -269,6 +270,15 @@ test.describe.serial('E2E: B2Bパスキー登録からログイン完了まで�
     await expect(mypageLink).toHaveAttribute('href', MYPAGE_URL);
     await expect(mypageLink).toHaveAttribute('target', '_blank');
     await expect(mypageLink).toHaveAttribute('rel', /noopener/);
+    // 導入ガイドへの導線。申込の前に読めるよう取得方法の欄に、お客様への案内を探す人のためにお客様用の欄にも置く。
+    for (const id of ['#ecauth-guide-link', '#ecauth-front-guide-link']) {
+      const guideLink = page.locator(id);
+      await expect(guideLink).toBeVisible();
+      await expect(guideLink).toHaveText('導入ガイドを開く');
+      await expect(guideLink).toHaveAttribute('href', GUIDE_URL);
+      await expect(guideLink).toHaveAttribute('target', '_blank');
+      await expect(guideLink).toHaveAttribute('rel', /noopener/);
+    }
 
     // EcAuthDocs #101: Base URL はトークン交換先かつ JWKS 取得先になるため、
     // 許可リスト外のホストは保存段階で弾く。正しい設定を保存する前に確認しておく
