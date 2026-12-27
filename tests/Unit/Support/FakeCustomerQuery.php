@@ -25,6 +25,11 @@ class FakeCustomerQuery
 
     public function select($cols, $from, $where, array $values)
     {
+        if ($where === '(email = ? OR email_mobile = ?) AND status = 2 AND del_flg = 0') {
+            return array_values(array_filter($this->customers, function ($row) use ($values) {
+                return $row['email'] === $values[0] && $row['status'] === '2' && $row['del_flg'] === '0';
+            }));
+        }
         Assert::assertSame('ecauth_subject = ?', $where);
 
         return array_values(array_filter($this->customers, function ($row) use ($values) {

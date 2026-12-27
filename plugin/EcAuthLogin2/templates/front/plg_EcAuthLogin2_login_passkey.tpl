@@ -71,6 +71,11 @@
         ui.applyTone(container);
         container.hidden = false;
 
+        // パスワードでログインした後に、パスキーの設定を勧めてよいブラウザだと知らせる。
+        // スマートフォン用のテンプレートは決まった項目だけを送るので、フォームではなく Cookie に書く。
+        // 勧めるかどうかは、ログインの後の移動先を見てサーバーが決める。
+        document.cookie = 'ecauth_passkey_supported=1; path=' + SETTINGS.cookiePath + '; max-age=1800; SameSite=Lax; Secure';
+
         // ブラウザの「戻る」で開き直したときに、押せないまま残さない
         window.addEventListener('pageshow', function () {
             ui.setBusy(button, false);

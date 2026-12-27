@@ -310,6 +310,37 @@ class CustomerPasskeyTest extends TestCase
         ));
     }
 
+    public function testFindCustomerByLoginEmail()
+    {
+        $found = $this->passkey->findCustomerByLoginEmail(' A2@Example.com ');
+        self::assertSame('2', $found['customer_id'], '本体と同じく、前後の空白と大文字小文字を区別しない');
+
+        self::assertNull($this->passkey->findCustomerByLoginEmail('nobody@example.com'));
+        self::assertNull($this->passkey->findCustomerByLoginEmail(''));
+        self::assertNull($this->passkey->findCustomerByLoginEmail(array('a2@example.com')));
+
+        $this->query->customers[] = $this->customer('3', null, array('email' => 'a2@example.com'));
+        self::assertNull($this->passkey->findCustomerByLoginEmail('a2@example.com'), '1 人に決まらなければ勧めない');
+    }
+
+    /**
+     * ログインの後のフックは、ログインに失敗したときにも呼ばれる。
+     */
+    public function testPasswordLoginGrantsOnlyTheCustomerWhoLoggedIn()
+    {
+        $customer = $this->customer('2', null);
+
+        self::assertFalse($this->passkey->grantAfterPasswordLogin(null, 2, 'password'), 'ログインしていない');
+        self::assertFalse(
+            $this->passkey->grantAfterPasswordLogin($this->customer('1', 'sub-1'), 2, 'password'),
+            '別の会員でログイン済みの端末から、間違ったパスワードを送った'
+        );
+        self::assertFalse($this->passkey->grantAfterPasswordLogin($customer, 2, ''));
+        self::assertFalse($this->passkey->grantAfterPasswordLogin($customer, 2, array('password')));
+        self::assertFalse($this->passkey->isCreationGranted($customer));
+        self::assertFalse($this->passkey->isCreationGranted($this->customer('1', 'sub-1')));
+    }
+
     private function customer($id, $subject, array $override = array())
     {
         return array_merge(array(

@@ -68,10 +68,13 @@ class EcAuthLogin2
      * ハッシュは、tools/auth-js.json の files の sha256 を順につないだ文字列の SHA-256。
      * ファイルを差し替えたら、tools/auth-js.json と一緒に変える。
      */
-    public const AUTH_JS_VERSION = '0.3.0-f26018564e85';
+    public const AUTH_JS_VERSION = '0.3.0-6196343ee15e';
 
     /** @var SC_Helper_EcAuthLogin2_CustomerEntry|null 会員登録と会員編集の画面でだけ入る */
     private $objCustomerEntry;
+
+    /** @var int|null このリクエストのログインで、パスキーの設定を勧めると決めた会員 */
+    private $setupPromptCustomerId;
 
     /** @var array プラグイン情報 */
     protected $arrSelfInfo;
@@ -239,6 +242,86 @@ class EcAuthLogin2
         SC_Helper_EcAuthLogin2_CustomerSync::start($objPage);
         require_once PLUGIN_UPLOAD_REALDIR . 'EcAuthLogin2/data/class/helper/SC_Helper_EcAuthLogin2_CustomerEntry.php';
         $this->objCustomerEntry = SC_Helper_EcAuthLogin2_CustomerEntry::start($objPage);
+        $this->prepareSetupPrompt($objPage);
+    }
+
+    /**
+     * 会員がパスワードでログインしようとしているときに、パスキーの設定を勧めるかを決める。
+     *
+     * 勧めるなら、ログインの後の移動先を案内の画面に差し替える。本体は、ログインに成功したときに
+     * だけ移動先を使う（スマートフォンでは JSON で返し、画面のスクリプトが移動する）。
+     * パスキーを作る許可は、ログインできた後に onCustomerLoginFinished() が出す。
+     *
+     * @param LC_Page $objPage
+     *
+     * @return void
+     */
+    protected function prepareSetupPrompt($objPage)
+    {
+        $this->setupPromptCustomerId = null;
+        if (!$objPage instanceof LC_Page_FrontParts_LoginCheck
+            || !isset($_POST['mode'], $_POST['url'])
+            || $_POST['mode'] !== 'login'
+            || !is_string($_POST['url'])
+        ) {
+            return;
+        }
+        require_once PLUGIN_UPLOAD_REALDIR . 'EcAuthLogin2/data/class/helper/SC_Helper_EcAuthLogin2_PasskeySetupPrompt.php';
+        // 会員を調べる前に、Cookie と移動先だけで決まる分を済ませる
+        $supported = isset($_COOKIE[SC_Helper_EcAuthLogin2_PasskeySetupPrompt::SUPPORT_COOKIE]);
+        $postponed = isset($_COOKIE[SC_Helper_EcAuthLogin2_PasskeySetupPrompt::LATER_COOKIE]);
+        $path = strpos($_POST['url'], ROOT_URLPATH) === 0 ? substr($_POST['url'], strlen(ROOT_URLPATH)) : '';
+        $toMypage = strpos($path, 'mypage/') === 0;
+        if (!SC_Helper_EcAuthLogin2_PasskeySetupPrompt::shouldPrompt(true, $supported, $toMypage, false, $postponed)) {
+            return;
+        }
+
+        require_once PLUGIN_UPLOAD_REALDIR . 'EcAuthLogin2/data/class/helper/SC_Helper_EcAuthLogin2_CustomerPasskey.php';
+        $objPasskey = new SC_Helper_EcAuthLogin2_CustomerPasskey();
+        $customer = $objPasskey->findCustomerByLoginEmail(isset($_POST['login_email']) ? $_POST['login_email'] : null);
+        if (!SC_Helper_EcAuthLogin2_PasskeySetupPrompt::shouldPrompt(
+            $objPasskey->isAvailable(),
+            $supported,
+            $toMypage,
+            $customer === null || (string) $customer['ecauth_subject'] !== '',
+            $postponed
+        )) {
+            return;
+        }
+
+        SC_Helper_EcAuthLogin2_PasskeySetupPrompt::rememberTarget(self::toReturnPath($_POST['url']));
+        $_POST['url'] = ROOT_URLPATH . SC_Helper_EcAuthLogin2_PasskeySetupPrompt::SETUP_PATH;
+        $this->setupPromptCustomerId = (int) $customer['customer_id'];
+    }
+
+    /**
+     * 本体のログイン処理が終わった後に呼ばれる（LC_Page_FrontParts_LoginCheck_action_login）。
+     *
+     * 成功したときは移動の直前に、失敗したときはエラーを出した後に呼ばれる。成功していれば、
+     * そのログインを本人確認として、パスキーを 1 つ作る許可を出す。許可は、案内へ進めると決めた
+     * ログインにだけ出す。ログインのたびに出すと、ログイン中の端末を触られただけでパスキーを
+     * 足せる時間が毎回できる。
+     *
+     * @param LC_Page $objPage
+     *
+     * @return void
+     */
+    public function onCustomerLoginFinished($objPage)
+    {
+        $customerId = $this->setupPromptCustomerId;
+        $this->setupPromptCustomerId = null;
+        if ($customerId === null) {
+            return;
+        }
+        $objPasskey = new SC_Helper_EcAuthLogin2_CustomerPasskey();
+        $granted = $objPasskey->grantAfterPasswordLogin(
+            $objPasskey->getLoggedInCustomer(),
+            $customerId,
+            isset($_POST['login_pass']) ? $_POST['login_pass'] : null
+        );
+        if (!$granted) {
+            SC_Helper_EcAuthLogin2_PasskeySetupPrompt::takeTarget();
+        }
     }
 
     /**
@@ -304,6 +387,14 @@ class EcAuthLogin2
      */
     public function register(SC_Helper_Plugin $objHelperPlugin, $priority)
     {
+        // plugin_info.php の $HOOK_POINTS には書かない。書くと dtb_plugin_hookpoint に残り、
+        // アップデート直後に OPcache に残った旧版のクラスが、無いメソッドを呼ばれて落ちる。
+        $objHelperPlugin->addAction(
+            'LC_Page_FrontParts_LoginCheck_action_login',
+            array($this, 'onCustomerLoginFinished'),
+            $priority
+        );
+
         if (!isset($this->arrSelfInfo['plugin_hook_point'])) {
             return;
         }
@@ -523,6 +614,8 @@ class EcAuthLogin2
             'authJsUrl' => self::getAuthJsUrl(),
             'authCssUrl' => self::getAuthCssUrl(),
             'optionsUrl' => ROOT_URLPATH . 'ecauth/customer/login-options.php?screen=' . $screen,
+            // パスワードでログインした後に、パスキーの設定を勧めてよいブラウザだと知らせる Cookie の置き場所
+            'cookiePath' => ROOT_URLPATH,
             'verifyUrl' => ROOT_URLPATH . 'ecauth/customer/login-verify.php',
             'csrfToken' => (string) SC_Helper_Session_Ex::getToken(),
             'hasError' => $hasError,

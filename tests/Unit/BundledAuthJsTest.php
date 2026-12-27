@@ -65,7 +65,7 @@ class BundledAuthJsTest extends TestCase
     {
         $templates = glob(self::ROOT.'plugin/EcAuthLogin2/templates/front/*_passkey.tpl');
 
-        self::assertCount(4, $templates);
+        self::assertCount(5, $templates);
         foreach ($templates as $template) {
             $source = (string) file_get_contents($template);
 

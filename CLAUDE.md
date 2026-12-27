@@ -137,6 +137,27 @@ CDN ではなく `html/plugin/` のファイルを配置して読む。差し替
 - 店舗がテンプレートに `<div data-ecauth-slot="login"></div>`（会員登録の完了画面は `entry-complete`）を
   置けば、そこに出る
 
+### パスキーの設定の案内は、マイページへのパスワードログインの直後にだけ出す
+
+`EcAuthLogin2::prepareSetupPrompt()`（`preProcess`）が、本体のログイン処理（`frontparts/login_check.php`）の
+前に、ログインの後の移動先（`$_POST['url']`）を案内の画面（`mypage/ecauth_passkey_setup.php`）に差し替える。
+本体はログインに成功したときにだけ移動先を使う。条件は `SC_Helper_EcAuthLogin2_PasskeySetupPrompt` にあり、
+`PasskeySetupPromptTest` が固定している。
+
+- **パスキーを作る許可は、ログインできた後に出す。** `onCustomerLoginFinished()`
+  （`LC_Page_FrontParts_LoginCheck_action_login`）は**ログインに失敗したときにも呼ばれる**ので、
+  送られてきたパスワードがログイン中の会員のものであることを、もう一度確かめてから出す。
+  省くと、別の会員でログイン済みの端末から、間違ったパスワードを送るだけで許可を得られる
+- 許可は、案内へ進めると決めたログインにだけ出す。ログインのたびには出さない
+- このフックは `plugin_info.php` の `$HOOK_POINTS` に書かず、`register()` で足す。書くと
+  `dtb_plugin_hookpoint` に残り、アップデート直後に旧版のクラスが無いメソッドを呼ばれて落ちる
+- ブラウザが対応しているかは、ログイン画面のスクリプトが Cookie（`ecauth_passkey_supported`）で知らせる。
+  スマートフォン用のテンプレートはログインのフォームから決まった項目だけを送るので、フォームに項目を
+  足しても届かない（4 系はフォームの項目で知らせる）
+- 勧めるのは、ログインの後の移動先がマイページのときだけ。商品ページのログインブロックからのログインでは
+  勧めない
+- 「今はしない」は Cookie（30 日）に持つ。DB は変えない
+
 ### logo.png
 
 プラグイン管理画面に表示されるロゴ。**縦 65 × 横 65 ピクセル**（マニュアル 3-2）。

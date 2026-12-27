@@ -85,6 +85,12 @@
     function toggle() {
         rows.forEach(function (row) {
             row.hidden = checkbox.checked;
+            // 店舗のテーマの display 指定に負けないように隠す。この行は .ecauth-ui の外にある
+            if (checkbox.checked) {
+                row.style.setProperty('display', 'none', 'important');
+            } else {
+                row.style.removeProperty('display');
+            }
         });
         for (var i = 0; i < inputs.length; i++) {
             inputs[i].disabled = checkbox.checked;

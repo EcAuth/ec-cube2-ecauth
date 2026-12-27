@@ -211,6 +211,55 @@ class SC_Helper_EcAuthLogin2_CustomerPasskey
     }
 
     /**
+     * パスワードでログインしようとしている会員。パスキーの設定を勧めるかを、ログインの前に決めるために使う。
+     *
+     * ここで見つかっても、ログインできたことにはならない。許可は grantAfterPasswordLogin() が出す。
+     *
+     * @param mixed $email ログインのフォームに入力されたメールアドレス
+     *
+     * @return array|null dtb_customer の行。本会員が 1 人に決まらなければ null
+     */
+    public function findCustomerByLoginEmail($email)
+    {
+        $email = is_string($email) ? strtolower(trim($email)) : '';
+        if ($email === '') {
+            return null;
+        }
+        $customers = $this->query()->select(
+            '*',
+            'dtb_customer',
+            '(email = ? OR email_mobile = ?) AND status = 2 AND del_flg = 0',
+            array($email, $email)
+        );
+
+        return is_array($customers) && count($customers) === 1 && $this->isRegular($customers[0]) ? $customers[0] : null;
+    }
+
+    /**
+     * パスワードでログインした直後に、そのログインを本人確認として、パスキーを 1 つ作れるようにする。
+     *
+     * 本体のログイン処理が終わった後のフックは、ログインに失敗したときにも呼ばれる。別の会員で
+     * ログイン済みの端末から、間違ったパスワードを送って許可だけを得ることができないよう、
+     * 送られてきたパスワードがログイン中の会員のものであることを、ここでも確かめる。
+     *
+     * @param array|null $customer ログイン中の会員（getLoggedInCustomer()）
+     * @param int $customerId ログインの前に、パスキーの設定を勧めると決めた会員
+     * @param mixed $password ログインのフォームで送られてきたパスワード
+     *
+     * @return bool 許可を出したら true
+     */
+    public function grantAfterPasswordLogin($customer, $customerId, $password)
+    {
+        if (!is_array($customer) || (int) $customer['customer_id'] !== (int) $customerId) {
+            return false;
+        }
+        // 本体のログイン処理は、入力の前後の空白を除いてから照合する
+        $result = $this->verifyPassword($customer, is_string($password) ? trim($password) : null);
+
+        return $result['status'] === 200;
+    }
+
+    /**
      * パスワードの再入力による本人確認
      *
      * @param mixed $password
