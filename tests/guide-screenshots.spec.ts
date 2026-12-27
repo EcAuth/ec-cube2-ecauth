@@ -40,7 +40,7 @@ test.describe.serial('導入ガイドのスクリーンショット', () => {
   test('ログイン画面', async ({ page }) => {
     await page.goto(ADMIN_BASE);
     await expect(page.getByText('パスキーでログイン')).toBeVisible();
-    await page.screenshot({ path: path.join(OUT, 'eccube2-admin-login.png') });
+    await page.locator('#login-form').screenshot({ path: path.join(OUT, 'eccube2-admin-login.png') });
   });
 
   test('プラグイン設定', async ({ page }) => {
@@ -54,7 +54,22 @@ test.describe.serial('導入ガイドのスクリーンショット', () => {
     await page.fill('input[name="rp_id"]', '');
     await page.locator('input[name="rp_id"]').blur();
 
-    await page.locator('#form1').screenshot({ path: path.join(OUT, 'eccube2-config.png') });
+    // 表のうち、Client ID / Client Secret の 4 行だけを撮る（その下は任意の項目で、縦に長い）
+    // clip はページ全体の座標で指定する（boundingBox は表示領域からの座標なので使わない）
+    const clip = await page.evaluate(() => {
+      const table = document.querySelector('#form1 table.list');
+      const lastRow = table?.querySelectorAll('tr')[3];
+      if (!table || !lastRow) {
+        return null;
+      }
+      const t = table.getBoundingClientRect();
+      const r = lastRow.getBoundingClientRect();
+      return { x: t.left + window.scrollX, y: t.top + window.scrollY, width: t.width, height: r.bottom - t.top };
+    });
+    if (!clip) {
+      throw new Error('設定の表が見つかりません');
+    }
+    await page.screenshot({ path: path.join(OUT, 'eccube2-config.png'), fullPage: true, clip });
     const nextStep = page.locator('.ecauth-config .card').filter({ has: page.locator('h3', { hasText: '次のステップ' }) });
     if ((await nextStep.count()) > 0) {
       await nextStep.screenshot({ path: path.join(OUT, 'eccube2-config-next-step.png') });
