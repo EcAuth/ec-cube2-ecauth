@@ -144,7 +144,7 @@
                     <p style="color: #666; font-size: 0.9em;">ログイン画面に、パスキーのアイコンや「パスキーでログインできます」といったバナーを表示できます。表示しなくても、パスキーは使えます。</p>
                     <ol style="margin: 8px 0 8px 1.5em; color: #666; font-size: 0.9em; list-style: decimal;">
                         <li>パスキーのアイコンは FIDO Alliance の商標です。FIDO Alliance のページから、利用規約に同意して入手します。アイコンの色は変えられません。明るい背景には黒、濃い背景には白のファイルを使ってください。<br /><a href="https://fidoalliance.org/get-the-passkey-icon/" target="_blank" rel="noopener noreferrer">パスキーのアイコンを入手する（FIDO Alliance）</a></li>
-                        <li>「コンテンツ管理 &gt; ファイル管理」で、画像をアップロードします。</li>
+                        <li>「コンテンツ管理 &gt; ファイル管理」を開き、最初に表示されるフォルダー（user_data）に画像をアップロードします。別のフォルダーに置く場合は、次の例のファイル名の前にフォルダー名を足してください。</li>
                         <li>「デザイン管理 &gt; ページ詳細設定」の「MYページ/ログイン」で、表示したい場所に次のように書きます。ファイル名と大きさは、アップロードした画像に合わせてください。
 <pre style="margin: 8px 0 0; padding: 8px; border: 1px solid #ccc; background: #f7f7f7; overflow-x: auto;">&lt;div data-ecauth-slot="login"&gt;
     &lt;img src="&lt;!--{$smarty.const.ROOT_URLPATH}--&gt;user_data/passkey.svg" alt="パスキーでログインできます" style="height: 40px;" /&gt;
