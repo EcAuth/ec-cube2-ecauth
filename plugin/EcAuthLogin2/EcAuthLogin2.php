@@ -399,7 +399,7 @@ class EcAuthLogin2
      */
     public function outputfilterTransform(&$source, $objPage, $filename)
     {
-        $this->insertCustomerPasskey($source, $objPage);
+        $this->insertCustomerPasskey($source, $objPage, $filename);
 
         if (strpos($source, self::PLACEHOLDER_PASSWORD_LOGIN_DISABLED) === false
             && strpos($source, self::PLACEHOLDER_AUTH_JS_URL) === false
@@ -430,12 +430,19 @@ class EcAuthLogin2
      *
      * @param string $source 描画済みの HTML
      * @param LC_Page_Ex $objPage
+     * @param string $filename 描画したテンプレート
      *
      * @return void
      */
-    protected function insertCustomerPasskey(&$source, $objPage)
+    protected function insertCustomerPasskey(&$source, $objPage, $filename)
     {
         if (!is_object($objPage)) {
+            return;
+        }
+
+        // 本体はメールの本文と件名も Smarty で描画し、送信元の画面の $objPage を渡してくる。
+        // $objPage だけでは画面と区別できない（会員登録の確認メールは entry/index.tpl のまま届く）
+        if (stripos($source, '</body>') === false || strpos((string) $filename, 'mail_templates/') !== false) {
             return;
         }
 

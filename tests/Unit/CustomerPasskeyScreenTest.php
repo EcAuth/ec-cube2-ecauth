@@ -51,6 +51,31 @@ class CustomerPasskeyScreenTest extends TestCase
     }
 
     /**
+     * 会員登録の確認メールは、画面と同じ $objPage で本文と件名が描画される。
+     *
+     * @dataProvider mailSources
+     */
+    public function testMailIsNotChanged($source, $filename)
+    {
+        $objPage = new \stdClass();
+        $objPage->tpl_mainpage = 'entry/index.tpl';
+        $actual = $source;
+        (new EcAuthLogin2(array()))->outputfilterTransform($actual, $objPage, $filename);
+
+        self::assertSame($source, $actual);
+    }
+
+    public function mailSources()
+    {
+        return array(
+            '本文' => array("下記URLにアクセスしてください。\n", 'mail_templates/customer_mail.tpl'),
+            '件名' => array('【店舗】会員登録のご確認', 'mail_templates/mail_title.tpl'),
+            'ほかのプラグインのメール' => array("本文\n", 'plg_other_mail.tpl'),
+            'HTML メール' => array('<html><body>本文</body></html>', 'mail_templates/customer_mail.tpl'),
+        );
+    }
+
+    /**
      * @testWith ["login"]
      *           ["entry"]
      *           ["regist"]
