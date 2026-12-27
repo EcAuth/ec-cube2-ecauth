@@ -136,6 +136,24 @@
                         placeholder="<!--{if $has_front_client_secret}-->●●●●●●●●●●●●●●●●（保存済み。変更時のみ入力）<!--{/if}-->" autocomplete="new-password" />
                 </td>
             </tr>
+            <!--{* アイコンは FIDO Alliance の商標で、利用規約に同意した人が入手するものなので同梱しない。
+                   店舗が自分のテンプレートに置けるよう、手順だけを案内する。 *}-->
+            <tr>
+                <th>パスキーの<br />アイコン・バナー<br />（任意）</th>
+                <td id="ecauth-front-icon-guide">
+                    <p style="color: #666; font-size: 0.9em;">ログイン画面に、パスキーのアイコンや「パスキーでログインできます」といったバナーを表示できます。表示しなくても、パスキーは使えます。</p>
+                    <ol style="margin: 8px 0 8px 1.5em; color: #666; font-size: 0.9em; list-style: decimal;">
+                        <li>パスキーのアイコンは FIDO Alliance の商標です。FIDO Alliance のページから、利用規約に同意して入手します。アイコンの色は変えられません。明るい背景には黒、濃い背景には白のファイルを使ってください。<br /><a href="https://fidoalliance.org/get-the-passkey-icon/" target="_blank" rel="noopener noreferrer">パスキーのアイコンを入手する（FIDO Alliance）</a></li>
+                        <li>「コンテンツ管理 &gt; ファイル管理」で、画像をアップロードします。</li>
+                        <li>「デザイン管理 &gt; ページ詳細設定」の「MYページ/ログイン」で、表示したい場所に次のように書きます。ファイル名と大きさは、アップロードした画像に合わせてください。
+<pre style="margin: 8px 0 0; padding: 8px; border: 1px solid #ccc; background: #f7f7f7; overflow-x: auto;">&lt;div data-ecauth-slot="login"&gt;
+    &lt;img src="&lt;!--{$smarty.const.ROOT_URLPATH}--&gt;user_data/passkey.svg" alt="パスキーでログインできます" style="height: 40px;" /&gt;
+&lt;/div&gt;</pre>
+                        </li>
+                    </ol>
+                    <p style="color: #666; font-size: 0.9em;">「パスキーでログイン」のボタンは、この囲みの中の、画像の下に表示されます。囲みを書かない場合は、今までどおり「ログイン」ボタンの下に表示されます。バナーには、店舗で作った画像も使えます。</p>
+                </td>
+            </tr>
             <tr>
                 <th>EcAuth Base URL</th>
                 <td>
