@@ -399,7 +399,7 @@ class EcAuthLogin2
      */
     public function outputfilterTransform(&$source, $objPage, $filename)
     {
-        $this->insertCustomerPasskey($source, $objPage);
+        $this->insertCustomerPasskey($source, $objPage, $filename);
 
         if (strpos($source, self::PLACEHOLDER_PASSWORD_LOGIN_DISABLED) === false
             && strpos($source, self::PLACEHOLDER_AUTH_JS_URL) === false
@@ -430,12 +430,17 @@ class EcAuthLogin2
      *
      * @param string $source 描画済みの HTML
      * @param LC_Page_Ex $objPage
+     * @param string $filename 描画したテンプレート
      *
      * @return void
      */
-    protected function insertCustomerPasskey(&$source, $objPage)
+    protected function insertCustomerPasskey(&$source, $objPage, $filename)
     {
         if (!is_object($objPage)) {
+            return;
+        }
+
+        if (!self::isScreen($source, (string) $filename)) {
             return;
         }
 
@@ -507,6 +512,24 @@ class EcAuthLogin2
             'csrfToken' => (string) SC_Helper_Session_Ex::getToken(),
             'hasError' => $hasError,
         )));
+    }
+
+    /**
+     * 描画したものが画面か。メールなら false。
+     *
+     * 本体はメールの本文と件名も Smarty で描画し、送信元の画面の $objPage を渡してくる。
+     * $objPage だけでは画面と区別できない（会員登録の確認メールは entry/index.tpl のまま届く）。
+     * </body> は省略できるので、有無を条件にしない。
+     *
+     * @param string $source 描画済みの HTML
+     * @param string $filename 描画したテンプレート
+     *
+     * @return bool
+     */
+    public static function isScreen($source, $filename)
+    {
+        return strpos($filename, 'mail_templates/') === false
+            && preg_match('/<(?:!doctype|html|body)\b/i', $source) === 1;
     }
 
     /**
