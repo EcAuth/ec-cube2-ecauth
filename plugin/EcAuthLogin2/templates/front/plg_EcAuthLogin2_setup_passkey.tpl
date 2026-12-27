@@ -18,14 +18,16 @@
                 <div class="ecauth-ui-title" role="heading" aria-level="3">パスキーを設定して、次からのログインを簡単にしましょう</div>
                 <div class="ecauth-ui-account"><!--{$login_email|h}--></div>
                 <div class="ecauth-ui-text">パスキーを設定すると、指紋・顔認証や端末の画面ロックでログインできます。パスワードの入力は要りません。</div>
-                <!--{* この画面ですることは 1 つなので、このボタンだけは塗りつぶす *}-->
-                <button type="button" id="ecauth-passkey-setup-button" class="ecauth-ui-button ecauth-ui-button--block ecauth-ui-button--primary data-role-none" data-role="none">パスキーを設定する</button>
-                <div id="ecauth-passkey-setup-message" role="alert" hidden></div>
-                <form method="post" action="<!--{$smarty.const.ROOT_URLPATH}-->mypage/ecauth_passkey_setup.php" data-ajax="false">
-                    <input type="hidden" name="<!--{$smarty.const.TRANSACTION_ID_NAME}-->" value="<!--{$transactionid|h}-->" />
-                    <input type="hidden" name="mode" value="later" />
-                    <button type="submit" id="ecauth-passkey-setup-later" class="ecauth-ui-button ecauth-ui-button--block data-role-none" data-role="none">今はしない</button>
-                </form>
+                <div class="ecauth-ui-stack">
+                    <!--{* この画面ですることは 1 つなので、このボタンだけは塗りつぶす *}-->
+                    <button type="button" id="ecauth-passkey-setup-button" class="ecauth-ui-button ecauth-ui-button--block ecauth-ui-button--primary data-role-none" data-role="none">パスキーを設定する</button>
+                    <div id="ecauth-passkey-setup-message" role="alert" hidden></div>
+                    <form method="post" action="<!--{$smarty.const.ROOT_URLPATH}-->mypage/ecauth_passkey_setup.php" data-ajax="false">
+                        <input type="hidden" name="<!--{$smarty.const.TRANSACTION_ID_NAME}-->" value="<!--{$transactionid|h}-->" />
+                        <input type="hidden" name="mode" value="later" />
+                        <button type="submit" id="ecauth-passkey-setup-later" class="ecauth-ui-button ecauth-ui-button--block data-role-none" data-role="none">今はしない</button>
+                    </form>
+                </div>
                 <div class="ecauth-ui-hint">後からでも、マイページの「パスキー」から設定できます。</div>
             </div>
             <div id="ecauth-passkey-setup-done" hidden>

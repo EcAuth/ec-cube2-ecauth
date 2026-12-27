@@ -359,6 +359,16 @@
     flex: 1 1 100%;
 }
 
+/* ボタンを縦に並べる。間に置いた通知は、出ているときだけ場所を取る */
+.ecauth-ui-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.ecauth-ui-stack > .ecauth-ui-notice {
+    margin: 0;
+}
+
 .ecauth-ui-actions {
     display: flex;
     flex-wrap: wrap;

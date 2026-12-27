@@ -68,7 +68,7 @@ class EcAuthLogin2
      * ハッシュは、tools/auth-js.json の files の sha256 を順につないだ文字列の SHA-256。
      * ファイルを差し替えたら、tools/auth-js.json と一緒に変える。
      */
-    public const AUTH_JS_VERSION = '0.3.0-f26018564e85';
+    public const AUTH_JS_VERSION = '0.3.0-46200c8ca6e8';
 
     /** @var SC_Helper_EcAuthLogin2_CustomerEntry|null 会員登録と会員編集の画面でだけ入る */
     private $objCustomerEntry;
