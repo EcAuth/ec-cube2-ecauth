@@ -73,7 +73,6 @@
     margin: 8px 0 0;
     color: inherit;
     font-size: 0.85em;
-    opacity: 0.8;
 }
 
 .ecauth-ui-account {
@@ -145,12 +144,24 @@
     opacity: 0.88;
 }
 
-/* 濃い背景では、既定の塗りつぶしが背景に沈むので反転する。applyTone() が印を付ける */
-[data-ecauth-tone="light"] .ecauth-ui-button--primary,
-[data-ecauth-tone="light"] .ecauth-ui-button--primary:hover {
+/*
+ * 濃い背景では、既定の塗りつぶしが背景に沈むので反転する。applyTone() が印を付ける。
+ * 印の条件は :where() に入れて詳細度を上げない。上げると、店舗の上書きが hover のときだけ負ける
+ */
+:where([data-ecauth-tone="light"]) .ecauth-ui-button--primary,
+:where([data-ecauth-tone="light"]) .ecauth-ui-button--primary:hover {
     border-color: var(--ecauth-accent, #f2f2f2);
     background: var(--ecauth-accent, #f2f2f2);
     color: var(--ecauth-accent-contrast, #1f2328);
+}
+
+/* 塗りつぶしたボタンは文字が背景と同じ側の色なので、フォーカスの枠は塗りの色で描く */
+.ecauth-ui-button--primary:focus-visible {
+    outline-color: var(--ecauth-accent, #1f2328);
+}
+
+:where([data-ecauth-tone="light"]) .ecauth-ui-button--primary:focus-visible {
+    outline-color: var(--ecauth-accent, #f2f2f2);
 }
 
 .ecauth-ui-button[aria-busy="true"]::before {
@@ -192,6 +203,17 @@
 
 [data-ecauth-tone="dark"] .ecauth-ui-icon[data-ecauth-tone="dark"],
 [data-ecauth-tone="light"] .ecauth-ui-icon[data-ecauth-tone="light"] {
+    display: inline-block;
+}
+
+/* 塗りつぶしたボタンの中では、囲みではなくボタンの塗りに合わせる。applyTone() がボタンにも印を付ける */
+.ecauth-ui-button--primary[data-ecauth-tone="dark"] .ecauth-ui-icon[data-ecauth-tone="light"],
+.ecauth-ui-button--primary[data-ecauth-tone="light"] .ecauth-ui-icon[data-ecauth-tone="dark"] {
+    display: none;
+}
+
+.ecauth-ui-button--primary[data-ecauth-tone="dark"] .ecauth-ui-icon[data-ecauth-tone="dark"],
+.ecauth-ui-button--primary[data-ecauth-tone="light"] .ecauth-ui-icon[data-ecauth-tone="light"] {
     display: inline-block;
 }
 
@@ -352,7 +374,6 @@
 
 .ecauth-ui-item-meta {
     font-size: 0.85em;
-    opacity: 0.8;
 }
 
 .ecauth-ui-confirm {
@@ -393,7 +414,6 @@
     padding: 0;
     list-style: none;
     counter-increment: ecauth-ui-step;
-    opacity: 0.65;
 }
 
 .ecauth-ui-step::before {
@@ -402,5 +422,4 @@
 
 .ecauth-ui-step[aria-current="step"] {
     font-weight: bold;
-    opacity: 1;
 }
