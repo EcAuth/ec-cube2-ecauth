@@ -40,6 +40,11 @@ class LC_Page_Admin_EcAuthLogin2_Config extends LC_Page_Admin_Ex
     public $mypage_url;
 
     /**
+     * @var string 導入ガイド（ec-auth.io）の URL
+     */
+    public $guide_url;
+
+    /**
      * 現在 DB に保存されている client_id。
      * テンプレート側が「入力値と違っていたら確認ダイアログを出す」判定に使う。
      *
@@ -153,6 +158,7 @@ class LC_Page_Admin_EcAuthLogin2_Config extends LC_Page_Admin_Ex
         $signupUrls = $objHelper->getSignupUrls();
         $this->signup_url = $signupUrls['signup'];
         $this->mypage_url = $signupUrls['mypage'];
+        $this->guide_url = $signupUrls['guide'];
 
         $this->password_login_disabled = EcAuthLogin2::isAdminPasswordLoginDisabled();
         $this->password_login_const_name = EcAuthLogin2::DISABLE_ADMIN_PASSWORD_LOGIN;

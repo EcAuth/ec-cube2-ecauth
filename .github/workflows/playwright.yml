@@ -126,6 +126,25 @@ jobs:
           CLIENT_SECRET: ${{ env.STAGING_CLIENT_SECRET }}
           RP_ID: localhost
 
+      # 導入ガイド（ec-auth.io/guide/）に載せる管理画面の画像。パスキーのフローが設定を保存した
+      # あとに撮る。画像には実際の接続情報を写さない（spec 側で見本の値に差し替える）。
+      - name: Take guide screenshots
+        run: npx playwright test tests/guide-screenshots.spec.ts --reporter=list
+        env:
+          GUIDE_SHOTS: '1'
+          ECCUBE_BASE_URL: https://localhost:8081
+          ECCUBE_ADMIN_BASE: ${{ env.ECCUBE_ADMIN_BASE }}
+          ECCUBE_ADMIN_LOGIN_ID: admin
+          ECCUBE_ADMIN_PASSWORD: password
+
+      - name: Upload guide screenshots
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: guide-screenshots
+          path: guide-screenshots/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Collect EC-CUBE logs on failure
         if: failure()
         run: |

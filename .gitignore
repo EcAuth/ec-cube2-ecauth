@@ -5,6 +5,7 @@
 /.phpunit.result.cache
 /test-results/
 /playwright-report/
+/guide-screenshots/
 /.env
 /dist/
 /.playwright-cli/

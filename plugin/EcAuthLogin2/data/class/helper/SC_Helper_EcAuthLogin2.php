@@ -74,6 +74,9 @@ class SC_Helper_EcAuthLogin2
     /** @var string マイページのデフォルト URL */
     public const DEFAULT_MYPAGE_URL = 'https://ec-auth.io/mypage/';
 
+    /** @var string 導入ガイドのデフォルト URL */
+    public const DEFAULT_GUIDE_URL = 'https://ec-auth.io/guide/';
+
     /**
      * register/options に渡す external_id の接頭辞
      *
@@ -630,21 +633,23 @@ class SC_Helper_EcAuthLogin2
     }
 
     /**
-     * 設定画面に表示する申込 / マイページ導線の URL を返す
+     * 設定画面に表示する申込 / マイページ / 導入ガイド導線の URL を返す
      *
-     * 環境変数 ECAUTH_SIGNUP_URL / ECAUTH_MYPAGE_URL が設定されていればそちらを優先する
-     * （resolveClient() の ECAUTH_CLIENT_RESOLVE_URL と同じ解決順）。
+     * 環境変数 ECAUTH_SIGNUP_URL / ECAUTH_MYPAGE_URL / ECAUTH_GUIDE_URL が設定されていれば
+     * そちらを優先する（resolveClient() の ECAUTH_CLIENT_RESOLVE_URL と同じ解決順）。
      *
-     * @return array{signup: string, mypage: string}
+     * @return array{signup: string, mypage: string, guide: string}
      */
     public function getSignupUrls()
     {
         $signupUrl = getenv('ECAUTH_SIGNUP_URL');
         $mypageUrl = getenv('ECAUTH_MYPAGE_URL');
+        $guideUrl = getenv('ECAUTH_GUIDE_URL');
 
         return array(
             'signup' => $signupUrl ? $signupUrl : self::DEFAULT_SIGNUP_URL,
             'mypage' => $mypageUrl ? $mypageUrl : self::DEFAULT_MYPAGE_URL,
+            'guide' => $guideUrl ? $guideUrl : self::DEFAULT_GUIDE_URL,
         );
     }
 

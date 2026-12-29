@@ -75,6 +75,7 @@
     <div class="card" style="margin-bottom: 1.5em; padding: 1em; background: #f8f9fa; border-radius: 4px;">
         <h3>Client ID / Client Secret の取得方法</h3>
         <p>本プラグインのご利用には、EcAuth が発行する Client ID と Client Secret が必要です。まだお持ちでない場合は、以下の手順で取得してください。管理者 5 ユーザーまで無料でご利用いただけます。</p>
+        <p>申し込みからパスキーの登録までの手順は、導入ガイドで説明しています。 <a id="ecauth-guide-link" href="<!--{$guide_url|h}-->" target="_blank" rel="noopener noreferrer">導入ガイドを開く</a></p>
 
         <h4 style="margin-top: 1.2em;">はじめて EcAuth をご利用の場合</h4>
         <ol style="margin: 0.5em 0 1em 1.5em;">
@@ -126,6 +127,7 @@
                     <!--{* data-saved は、会員のパスキーが紐付いている Client ID。空にして保存した後も残る。 *}-->
                     <input type="text" name="front_client_id" id="ecauth-front-client-id" value="<!--{$arrForm.front_client_id.value|h}-->" data-saved="<!--{$saved_front_subject_client_id|h}-->" size="60" maxlength="<!--{$smarty.const.MTEXT_LEN}-->" />
                     <p style="color: #666; font-size: 0.9em;">ショップの会員がパスキーでログインできるようにする設定です。EcAuth のマイページで、お客様用の Client ID と Client Secret を確認して入力してください。使わない場合は空のままで構いません。</p>
+                    <p style="color: #666; font-size: 0.9em;">設定の手順と、お客様に配るパスキーの設定方法の案内は、導入ガイドにあります。 <a id="ecauth-front-guide-link" href="<!--{$guide_url|h}-->" target="_blank" rel="noopener noreferrer">導入ガイドを開く</a></p>
                     <p style="color: #666; font-size: 0.9em;">別の Client ID に変更すると、会員が登録したパスキーは使えなくなり、登録し直しが必要になります。空にすると会員のパスキーは使えなくなりますが、同じ Client ID に戻せばまた使えます。</p>
                 </td>
             </tr>
