@@ -77,8 +77,10 @@ EC-CUBE 2 プラグイン仕様書 §3-3 に従い、フォルダごとではな
 GitHub Actions の `E2E (Web Install)` ワークフローで、tar.gz を実際に管理画面からアップロードする経路を毎回検証している。
 
 - `.github/workflows/e2e-web-install.yml` — tar.gz ビルド + `SKIP_PLUGIN_INSTALL=true` で素の EC-CUBE を起動 → Playwright で Web インストール → 設定保存までを検証。
-  公開済みの 1.1.1 からのアップデートも同じワークフローで検証する
-- `tests/check-schema.sh` — 新規インストールとアップデートのどちらでも、列・索引・表・フックが同じ形で揃うことを DB で確かめる
+  公開済みの 1.1.1 からのアップデートも同じワークフローで検証する。どちらも PostgreSQL と MySQL の両方で回す
+  （MySQL は `docker-compose.mysql.yml` を重ねて起動する）
+- `tests/check-schema.sh` — 新規インストールとアップデートのどちらでも、列・索引・表・フックが同じ形で揃うことを DB で確かめる。
+  PostgreSQL と MySQL を同じ一覧と比べる
 - `tests/web-install.spec.ts` — 上記フローのテスト本体
 - `tests/admin-passkey-flow.spec.ts` — `ECAUTH_E2E_ENABLED=1` 時のみ実行。仮想認証器（CDP `WebAuthn` ドメイン）を使ってパスキー登録〜ログインを検証
 - `tests/ecauth-login.spec.ts` — B2C ソーシャルログインフロー

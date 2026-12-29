@@ -131,8 +131,15 @@ test.describe.serial('Web インストール経路スモーク', () => {
     // EC-CUBE 2 の「プラグイン設定」リンクは eccube.openWindow() で popup を開く
     // ため、元の page を click() しても遷移しない。直接 load_plugin_config.php に
     // goto して設定画面の到達性を検証する。
-    // plugin_id は dtb_plugin の値（admin-passkey-flow.spec.ts と同じデフォルト 10000）。
-    const pluginId = process.env.ECCUBE_PLUGIN_ID || '10000';
+    //
+    // plugin_id は決め打ちにせず、プラグイン管理の画面から読む（アップデートリンクの name 属性。
+    // web-update.spec.ts と同じ取り方）。最初の採番は DB で違い、PostgreSQL は 10000、
+    // MySQL は 10001 になる（本体が MySQL のシーケンス表に 10000 を入れた状態から採番するため）。
+    await page.goto(`${ADMIN_BASE}ownersstore/`);
+    const updateLink = page.locator('tr').filter({ hasText: 'EcAuth Login' }).first().locator('a.update_link');
+    await expect(updateLink).toBeVisible();
+    const pluginId = process.env.ECCUBE_PLUGIN_ID || (await updateLink.getAttribute('name'));
+    expect(pluginId).toMatch(/^\d+$/);
     await page.goto(`${ADMIN_BASE}load_plugin_config.php?plugin_id=${pluginId}`);
 
     // 設定画面のタイトルとフォーム要素が表示される = LC_Page クラスのオートロード成功

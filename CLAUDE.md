@@ -42,6 +42,9 @@ docker compose up -d --build     # 起動（docker-entrypoint.sh がプラグイ
 docker compose logs ec-cube      # ログ
 docker compose down -v           # 破棄（-v でボリュームごと）
 
+# MySQL で起動する（既定は PostgreSQL）。サービス名を付けて、使わない postgres を起動しない
+docker compose -f docker-compose.yml -f docker-compose.mysql.yml up -d --build ec-cube
+
 composer cs-check                # PHP CS Fixer (dry-run) / cs-fix で修正
 composer phpstan                 # PHPStan
 composer rector                  # Rector (dry-run) / rector:fix で修正
@@ -103,7 +106,8 @@ require** して配置する。`plugin_info.php` の `$PLUGIN_VERSION` を上げ
 `schema.php` を実行する。アップデート中は旧版の `EcAuthLogin2` クラスが読み込み済みなので、
 クラスのメソッドではなくファイルを直接 require する。**何度実行しても同じ形になるように書く。**
 足したら `tests/check-schema.sh` の一覧にも足す。CI が新規インストールと 1.1.1 からのアップデートの
-両方で照合する。
+両方で、PostgreSQL と MySQL のそれぞれについて照合する。DB ごとに書き方が変わる SQL は
+`isPostgres()` で分け、どちらの DB でも同じ一覧になるようにする。
 
 ### 同梱した auth-js を差し替えるとき
 

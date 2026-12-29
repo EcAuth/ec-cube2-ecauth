@@ -20,18 +20,42 @@ set -e
 ECCUBE_DIR=/var/www/app
 PLUGIN_CODE=EcAuthLogin2
 
-DB_HOST="${DB_SERVER:-postgres}"
-DB_PORT_LOCAL="${DB_PORT:-5432}"
+# DB_TYPE が mysql / mysqli なら MySQL、それ以外は PostgreSQL として扱う
+# （MySQL で動かすときは docker-compose.mysql.yml を重ねる）。
+case "${DB_TYPE:-pgsql}" in
+    mysql|mysqli)
+        DB_KIND=mysql
+        DB_HOST="${DB_SERVER:-mysql}"
+        DB_PORT_LOCAL="${DB_PORT:-3306}"
+        ;;
+    *)
+        DB_KIND=pgsql
+        DB_HOST="${DB_SERVER:-postgres}"
+        DB_PORT_LOCAL="${DB_PORT:-5432}"
+        ;;
+esac
 DB_USER_LOCAL="${DB_USER:-eccube_db_user}"
 DB_NAME_LOCAL="${DB_NAME:-eccube_db}"
 DB_PASSWORD_LOCAL="${DB_PASSWORD:-password}"
 
-echo "[ecauth-entrypoint] Waiting for database ${DB_HOST}:${DB_PORT_LOCAL} ..."
+# パスワードは環境変数で渡し、コマンドラインに載せない
+db_is_ready() {
+    if [ "${DB_KIND}" = "mysql" ]; then
+        MYSQL_PWD="${DB_PASSWORD_LOCAL}" mysql \
+            -h "${DB_HOST}" -P "${DB_PORT_LOCAL}" \
+            -u "${DB_USER_LOCAL}" "${DB_NAME_LOCAL}" \
+            -e "SELECT 1" >/dev/null 2>&1
+    else
+        PGPASSWORD="${DB_PASSWORD_LOCAL}" psql \
+            -h "${DB_HOST}" -p "${DB_PORT_LOCAL}" \
+            -U "${DB_USER_LOCAL}" -d "${DB_NAME_LOCAL}" \
+            -c "SELECT 1" >/dev/null 2>&1
+    fi
+}
+
+echo "[ecauth-entrypoint] Waiting for ${DB_KIND} database ${DB_HOST}:${DB_PORT_LOCAL} ..."
 i=0
-until PGPASSWORD="${DB_PASSWORD_LOCAL}" psql \
-        -h "${DB_HOST}" -p "${DB_PORT_LOCAL}" \
-        -U "${DB_USER_LOCAL}" -d "${DB_NAME_LOCAL}" \
-        -c "SELECT 1" >/dev/null 2>&1; do
+until db_is_ready; do
     i=$((i + 1))
     if [ "${i}" -ge 60 ]; then
         echo "[ecauth-entrypoint] Database did not become ready in 60 seconds; giving up." >&2
@@ -47,7 +71,7 @@ if [ ! -f "${ECCUBE_DIR}/data/config/config.php" ] && [ "${ECCUBE_INSTALL_SKIP}"
     cd "${ECCUBE_DIR}"
     export DBSERVER="${DB_HOST}"
     export DBPORT="${DB_PORT_LOCAL}"
-    ./eccube_install.sh pgsql
+    ./eccube_install.sh "${DB_KIND}"
 
     # eccube_install.sh は config.php に define('ADMIN_DIR', ...) を書くのみで、
     # html/admin/ ディレクトリ自体のリネームは行わない（Web インストーラ専用）。

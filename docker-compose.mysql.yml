@@ -1,0 +1,44 @@
+# MySQL で動かすための上書き。既定（docker-compose.yml）は PostgreSQL。
+#
+#   docker compose -f docker-compose.yml -f docker-compose.mysql.yml up -d --build ec-cube
+#
+# サービス名（ec-cube）を付けるのは、使わない postgres を起動しないため。
+# EC-CUBE 本体の docker-compose.mysql.yml にならっている。
+
+volumes:
+  mysql-database:
+    driver: local
+
+services:
+  ec-cube:
+    environment:
+      DB_TYPE: mysql
+      DB_SERVER: mysql
+      DB_PORT: 3306
+    # PostgreSQL を待たない（!override で元の depends_on を置き換える）
+    depends_on: !override
+      mysql:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:8.4
+    command: mysqld --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci --default-time-zone=+09:00
+    environment:
+      TZ: Asia/Tokyo
+      # eccube_install.sh は root で DB を作り直す。root のパスワードは DB_PASSWORD と同じ値を使う
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: eccube_db
+      MYSQL_USER: eccube_db_user
+      MYSQL_PASSWORD: password
+    ports:
+      - "23306:3306"
+    volumes:
+      - mysql-database:/var/lib/mysql
+    networks:
+      - backend
+    healthcheck:
+      # 初期化中の一時サーバーは TCP を受けない。127.0.0.1 を指定して、本起動してから healthy にする
+      test: mysqladmin ping -h 127.0.0.1 -ueccube_db_user -ppassword
+      interval: 3s
+      timeout: 3s
+      retries: 30
