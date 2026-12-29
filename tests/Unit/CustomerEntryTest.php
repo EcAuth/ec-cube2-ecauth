@@ -282,6 +282,21 @@ class CustomerEntryTest extends TestCase
         );
     }
 
+    /**
+     * 設定する前のリンクが残ると、設定した後に、変えた後のアドレスを確認済みにできてしまう
+     */
+    public function testActivationLinkIsRenewedBeforeFrontClientIsConfigured()
+    {
+        $this->helper->config = array_merge($this->helper->config, array('front_client_id' => '', 'front_subject_client_id' => ''));
+        $_POST = array('mode' => 'complete', 'customer_id' => '5');
+        $page = $this->editPage();
+        $this->entry->prepare($page);
+        $this->query->customer['email'] = 'b@example.com';
+        $this->entry->finish($page);
+
+        self::assertSame('renewed', $this->query->customer['secret_key']);
+    }
+
     public function testAdminIsNotToldWhenRenewalFails()
     {
         $_POST = array('mode' => 'complete', 'customer_id' => '5');

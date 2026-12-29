@@ -302,7 +302,6 @@ class SC_Helper_EcAuthLogin2_CustomerEntry
         if ($mode !== 'complete'
             || !is_string($customerId)
             || !preg_match('/\A[1-9]\d{0,9}\z/', $customerId)
-            || !$this->isConfigured()
         ) {
             return;
         }
@@ -318,6 +317,7 @@ class SC_Helper_EcAuthLogin2_CustomerEntry
      *
      * リンクを開くと、その時点のメールアドレスを確認済みとする。リンクが古いままだと、変えた後の
      * メールアドレスを、受け取っていない人が確認済みにできる。
+     * お客様用を一度も設定していない店舗でも行う。後で設定したときに、古いリンクが使えてしまうため。
      * 会員状態を変えたときは、本体が作り直す。
      *
      * @return bool 作り直したか
@@ -361,8 +361,7 @@ class SC_Helper_EcAuthLogin2_CustomerEntry
     /**
      * お客様用の Client を設定しているか。
      *
-     * 一時的に空にしている間も、同じ Client ID に戻したときのために扱う。一度も設定していない店舗では、
-     * 会員の行に触れない。
+     * 一時的に空にしている間も、同じ Client ID に戻したときのために扱う。
      *
      * @return bool
      */
